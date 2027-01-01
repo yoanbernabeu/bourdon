@@ -1,16 +1,59 @@
 # Bourdon
 
-Un instrument à drones dans le navigateur, à jouer avec une Akai MIDImix ou à la souris. Référence produit : `PRD.md`.
+**Hold one note. Stay a while.** A drone instrument that runs in your browser.
+
+![Bourdon, a drone instrument with a worn dark front between two walnut cheeks](public/preview.jpg)
+
+Six voices tuned around one root, an echo, a reverb, a drum grid, and no hurry at all. The sound is computed live on your device: nothing is a recording, and nothing is sent to a server.
+
+- **Eight sound sources**: saw, organ, string, air, bowl, reed, choir, hum
+- **Pure or equal tuning**, with beating you can set between voices
+- **Eight scenes** that cross into each other over up to three minutes, and that you can share as a link
+- **Autopilot**, which lets the sound wander by itself for hours
+- **WAV recording**, 24-bit stereo
+- **Akai MIDImix** support with its factory settings (Chrome or Edge), and mouse, touch or keyboard everywhere else
+
+## Run it
+
+You need Node.js 24.
 
 ```sh
 npm install
-npm run dev      # http://localhost:4321 (accueil), /play (instrument)
-npm test         # moteur sonore et logique de la MIDImix
-npm run build    # site statique dans dist/
+npm run dev      # http://localhost:4321 (home page), /play (instrument)
+npm test         # sound engine, scenes, autopilot, MIDImix
+npm run build    # static site in dist/
 ```
 
-Mise en ligne : `npm run build`, puis `netlify deploy --prod --dir dist --no-build`. En-têtes et cache : `netlify.toml`.
+Browsers only allow the sound engine on `localhost` or over https.
 
-1. Ouvrir la page dans **Chrome** ou **Edge**, brancher la MIDImix (mapping d'usine).
-2. Choisir une scène (1 à 8) et accepter l'accès MIDI.
-3. Jouer. **Record** enregistre en WAV, **Save** garde le son dans une scène, **Share** en fait un lien à envoyer.
+## Keyboard
+
+| Key | What it does |
+|---|---|
+| A W S E D F T G Y H U J | Root note, as on a piano (by position, whatever the layout) |
+| 1 to 6 | Mute a voice |
+| Shift + 1 to 8 | Go to a scene |
+| B | Tap the tempo |
+| P | Autopilot |
+| R | Record |
+| X | Full screen |
+
+## How it is made
+
+| Folder | Contents |
+|---|---|
+| `src/engine/` | The sound engine: plain TypeScript in an AudioWorklet, no audio library |
+| `src/app/` | The instrument: values, scenes, autopilot, MIDI, sharing |
+| `src/pages/`, `src/components/` | The two pages, in Astro and Tailwind |
+| `tests/` | Tests that also listen to the engine: levels, tuning, silence |
+| `art/` | Python and Blender scripts that draw the front and photograph it |
+
+`PRD.md` holds the full design, in French.
+
+To host your own copy, set its address in the `SITE` variable when you build: links and preview images depend on it.
+
+## License
+
+The code is under the [MIT license](LICENSE). Some images in `src/assets/` were made with an image generator (Google's Nano Banana), then reworked; the others are drawn or rendered by the scripts in `art/`. The fonts (Jost, Michroma, Covered By Your Grace) come from npm under the SIL Open Font License.
+
+Bourdon is an independent project, not affiliated with Akai Professional. Made by [YoanDev](https://yoandev.co).

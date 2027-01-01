@@ -4,6 +4,13 @@
   "version": "0.1.0",
   "type": "module",
   "license": "MIT",
+  "description": "A drone instrument for the browser and the Akai MIDImix",
+  "author": "Yoan Bernabeu (https://yoandev.co)",
+  "homepage": "https://bourdon.yoandev.co",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yoanbernabeu/bourdon.git"
+  },
   "scripts": {
     "dev": "astro dev",
     "build": "astro check && astro build",
