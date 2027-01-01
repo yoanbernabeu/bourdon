@@ -53,3 +53,23 @@ export class Line {
   }
   clear() { this.data.fill(0); }
 }
+
+/** A saw without the noise of its edge, -1..1: `p` its phase, `inc` its step, `inv` = 1 / inc. */
+export const saw = (p: number, inc: number, inv: number) => {
+  const y = 2 * p - 1;
+  if (p < inc) { const t = p * inv; return y - (t + t - t * t - 1); }
+  if (p > 1 - inc) { const t = (p - 1) * inv; return y - (t * t + t + t + 1); }
+  return y;
+};
+
+/** Adds a band of `src` to `out`, `k` being its width over its frequency. Two numbers of `state` from `j`. */
+export function band(state: Float64Array, j: number, hz: number, k: number, gain: number, sr: number, src: Float32Array, out: Float32Array, n: number) {
+  const g = Math.tan((0.5 * TAU * Math.min(0.45 * sr, hz)) / sr), a1 = 1 / (1 + g * (g + k)), a2 = g * a1, a3 = g * a2;
+  let s1 = state[j]!, s2 = state[j + 1]!;
+  for (let i = 0; i < n; i++) {
+    const v3 = src[i]! - s2, v1 = a1 * s1 + a2 * v3, v2 = s2 + a2 * s1 + a3 * v3;
+    s1 = 2 * v1 - s1; s2 = 2 * v2 - s2;
+    out[i]! += gain * v1;
+  }
+  state[j] = s1; state[j + 1] = s2;
+}

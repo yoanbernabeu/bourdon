@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ALL, Drums, ROWS, valid } from '../src/app/drums.ts';
-import { Store, c } from '../src/app/params.ts';
+import { EDITION, Store, c } from '../src/app/params.ts';
 import { FACTORY, Morph, Scenes, capture } from '../src/app/scenes.ts';
 import { PATTERN, Surface } from '../src/app/surface.ts';
 import { LANES, STARTER, type DrumLines } from '../src/engine/patterns.ts';
@@ -67,8 +67,8 @@ test('a scene of the factory keeps the notes and switches them off; a scene of t
     const struck = s.drums![lane].join('').replaceAll('.', '').length > 0, up = s.values[`b${i + 1}.level`]! > 0, held = i === 0 && s.values['b1.every'] === 0;
     assert.ok(valid(s.drums)); assert.equal(struck, up && !held, `${s.name} ${lane}`); if (!held) assert.equal(s.values[`b${i + 1}.every`], 1, `${s.name} ${lane}`);
   }
-  assert.deepEqual(new Scenes({ edition: 4, slots: [{ name: 'Mine', values: mine, drums: { ...empty(), kick: STARTER.kick } }], current: 0 }).get(0).drums!.kick, STARTER.kick);
-  assert.equal(new Scenes({ edition: 4, slots: [{ name: 'Mine', values: mine, drums: 7 }], current: 0 }).get(0).drums, undefined);
+  assert.deepEqual(new Scenes({ edition: EDITION, slots: [{ name: 'Mine', values: mine, drums: { ...empty(), kick: STARTER.kick } }], current: 0 }).get(0).drums!.kick, STARTER.kick);
+  assert.equal(new Scenes({ edition: EDITION, slots: [{ name: 'Mine', values: mine, drums: 7 }], current: 0 }).get(0).drums, undefined);
 });
 test('a lone gong of the grid rings as long as one struck at that pace', () => {
   const tail = (every: number) => { const { run } = rig((s) => { s.echo.level = s.space.level = 0; s.beats.tempo = 60; Object.assign(s.beats.hits[2]!, { level: 0.8, every, tone: 0.1, decay: 0.8 }); s.beats.drums = { ...empty(), metal: ['9...............', '.'.repeat(16), '9...............', '.'.repeat(16)] }; }); run(10); return peak(run(1).l); };

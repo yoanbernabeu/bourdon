@@ -58,7 +58,7 @@ export class Coach {
 
 /** Listens to the first finger on `el`. `send` moves the sound; `change` tells of a touch, or of a sound held or let go. A double tap holds the sound there, another lets it go. */
 export function pad(el: HTMLElement, finger: HTMLElement, hand: Hand, send: () => void, change: () => void) {
-  let id = -1, last = 0, running = false, x = 0, y = 0, taking = false, releasing = false;
+  let id = -1, last = 0, running = false, x = hand.x, y = hand.y, taking = false, releasing = false;
   const taps = new Taps();
   const loop = (now: number) => {
     const dt = Math.min(0.1, (now - last) / 1000);
@@ -67,7 +67,7 @@ export function pad(el: HTMLElement, finger: HTMLElement, hand: Hand, send: () =
     if (running) requestAnimationFrame(loop);
   };
   const run = () => { if (!running) { running = true; last = performance.now() - 30; requestAnimationFrame(loop); } };
-  const place = () => { const r = el.getBoundingClientRect(), reach = 0.42 * Math.min(r.width, r.height); finger.style.translate = `${r.width / 2 + x * reach}px ${r.height / 2 - y * reach}px`; };
+  const place = () => { const r = el.getBoundingClientRect(), zoom = r.width / el.offsetWidth || 1, reach = 0.42 * Math.min(r.width, r.height); finger.style.translate = `${(r.width / 2 + x * reach) / zoom}px ${(r.height / 2 - y * reach) / zoom}px`; };
   const at = (e: PointerEvent) => {
     const r = el.getBoundingClientRect(), reach = 0.42 * Math.min(r.width, r.height);
     x = (e.clientX - r.left - r.width / 2) / reach; y = (r.top + r.height / 2 - e.clientY) / reach;
@@ -91,6 +91,7 @@ export function pad(el: HTMLElement, finger: HTMLElement, hand: Hand, send: () =
     if (taking && kind === 'pointerup') hand.held = true;
     taking = releasing = false; hand.leave(); show(); change();
   });
+  if (x || y) { show(); run(); }   // a hand that comes from the home page
   new ResizeObserver(place).observe(el);   // a held mark stays on its spot when the window changes
   return { free };
 }

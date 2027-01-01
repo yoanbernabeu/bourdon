@@ -55,6 +55,12 @@ Chaque voix est une paire d'oscillateurs ou de résonateurs, suivie d'un filtre,
 | **ORGAN** | Seize harmoniques par couche, qui gonflent et se déplacent chacune à leur rythme |
 | **STRING** | Deux cordes frottées et pincées de temps en temps, chevalet courbe et caisse en bois, esprit tanpura |
 | **AIR** | Souffle accordé sur cinq harmoniques, comme un chœur lointain |
+| **BOWL** | Bol frotté, touché d'une mailloche toutes les 6 à 16 s ; douze tons inharmoniques par couche. BODY : du bol rond au gong sale |
+| **REED** | Trois anches de laiton par couche sur un soufflet qui pousse puis tire, comme un harmonium. BODY : d'une anche douce à une anche nasillarde |
+| **CHOIR** | Quatre chanteurs par côté, chacun son vibrato. BODY : la voyelle, de « ou » à « i » en passant par « a » |
+| **HUM** | Transformateur : la note et surtout son octave. BODY : la tôle vibre, crépite, et un moteur se met à tourner |
+
+Les quatre dernières datent du 02/01/2027 (`src/engine/sources.ts`). Les réglages, scènes et liens d'avant gardent leur son : ils sont convertis à la lecture.
 
 Toutes passent par un filtre en échelle saturé, puis par un ensemble stéréo à quatre copies qui laisse les graves au centre. Sous 120 Hz environ, les drones sont en mono, et aucune voix n'a de composante continue.
 
@@ -175,7 +181,7 @@ Elles gardent les mêmes fonctions sur les six pages.
 - **Repère bleu** sur un potard : position physique d'un contrôle MIDImix qui n'a pas encore rejoint la valeur.
 - **Le hublot est un pavé tactile**, à la souris comme au doigt : vers le haut le son s'ouvre, vers le bas il se ferme ; à droite il part au loin (reverb, echo), à gauche il se rapproche. On lâche : il revient doucement où il était. Un double-clic (ou double tap) garde le son à cet endroit, marqué par un anneau ; on peut alors le faire glisser, et un autre double-clic, ou Échap, le relâche. Rien n'est écrit dans les réglages (`src/app/pad.ts`).
 - **Téléphone et tablette** (sous 1024 px de large, 31/12/2026) : la même façade, repliée en trois vues. **Pad** (hublot, scènes, clavier, six niveaux), **Console** (les tranches, à faire défiler de côté ; grille sur deux lignes de huit pas), **Settings** (glide, drive, tempo...). Debout ou couché. L'écran reste allumé tant que le son tourne, et l'iPhone joue même en mode silencieux. Le son exige une adresse https.
-- À la souris : glisser verticalement, Maj pour plus de finesse, double-clic pour la valeur par défaut. Touches 1 à 6 : MUTE. Maj + 1 à 8 : scènes. R : enregistrement. B : tap tempo.
+- À la souris : glisser verticalement, Maj pour plus de finesse, double-clic pour la valeur par défaut. Touches 1 à 6 : MUTE. Maj + 1 à 8 : scènes. R : enregistrement. B : tap tempo. P : autopilot. X : plein écran, où toute la façade grandit avec l'écran (bouton au bout de la barre en bois ; sur téléphone, dans Settings). Où le navigateur le refuse, l'app s'ajoute à l'écran d'accueil et s'ouvre sans barres (`public/bourdon.webmanifest`).
 
 ### 4.9 Démarrage et mémoire
 
@@ -189,20 +195,25 @@ Huit sessions prêtes à jouer, que l'on peut remplacer par les siennes.
 
 | N° | Scène | Caractère |
 |---|---|---|
-| 1 | Cathedral | Orgue dans une immense nef |
-| 2 | Tanpura | Cordes entretenues sur une quinte |
-| 3 | Ritual | Cœur lent, peaux et gongs |
-| 4 | Deep sea | Sub, souffle et lumière lointaine |
-| 5 | Machine room | Drone techno à 122 BPM |
-| 6 | Solar wind | Souffle et shimmer, sans grave ni rythme |
-| 7 | Iron rain | Cloches et tôles irrégulières |
-| 8 | Night train | Drones découpés en rythme |
+| 1 | Cathedral | Orgue et chœur lointain dans une immense nef |
+| 2 | Tanpura | Cordes entretenues sur une shruti box |
+| 3 | Ritual | Cœur lent, chant grave et gongs |
+| 4 | Deep sea | Sub, souffle et une voix qui chante au loin |
+| 5 | Machine room | Drone techno à 126 BPM, transformateur et tôles |
+| 6 | Solar wind | Souffle, voix lointaines et shimmer, sans grave ni rythme |
+| 7 | Iron rain | Bols, gongs et tôles irrégulières |
+| 8 | Night train | Drones découpés en rythme, harmonica au loin |
 
 - **Lancer** : clic, Maj + chiffre, ou sur la MIDImix **SOLO maintenu + REC ARM**. Tant que SOLO est tenu, REC ARM montre la scène en cours.
 - **MORPH** : durée du passage, de 1 à 180 s, 20 s par défaut ; 3 s si rien ne sonne. Une voix qui change de note ou de source se tait, change, puis revient. Les voix passent chacune leur tour : le son ne se vide jamais.
 - **La main gagne** : un réglage touché pendant le passage reste au joueur.
 - **Hors des scènes** : master, HOLD et FREEZE. Une reverb figée peut relier deux scènes.
 - **SAVE** puis un numéro garde le son en cours ; le nom se modifie. **UNDO** annule pendant 12 s, **RESTORE** rend la scène d'origine.
+- **AUTOPILOT** (02/01/2027), bouton ou touche P : le son évolue seul, sans fin. Deux ou trois gestes lents se chevauchent : une voix part et revient autre, la lumière monte ou baisse, une voix s'avance, la pièce change, la fondamentale va à une note voisine. Tous les vingt à trente gestes, il met le cap sur une autre scène, y compris celles du joueur, sans jamais la recopier.
+  - **MORPH** règle l'allure : de quelques secondes à plusieurs minutes par geste, 8 s au moins.
+  - **Jamais touchés** : tempo, master, HOLD, FREEZE, GLIDE, MUTE et SOLO. Pas de batterie si la scène de départ n'en a pas.
+  - **La main gagne** : un réglage touché reste au joueur 4 minutes. Choisir une scène le fait repartir de là.
+  - Arrêté, il finit son geste et laisse le son où il est. SILENCE et POWER l'arrêtent net. Un halo bleu marque chaque réglage qu'il tourne, et un voyant les pages de la console où ça se passe. La barre en bois dit ce qu'il fait (`src/app/autopilot.ts`).
 - **SHARE** (01/01/2027) : un lien qui contient tout le son, à envoyer. Il porte le nom, les réglages, la grille et les notes, dans la partie de l'adresse que le navigateur n'envoie à aucun serveur (environ 300 caractères). Sur téléphone, la feuille de partage s'ouvre ; ailleurs, le lien est copié. Celui qui l'ouvre voit le nom et **PLAY IT** ; ses scènes et son réglage en cours ne changent pas avant ce clic, et rien ne remplace une scène sans SAVE. Un lien abîmé est refusé (`src/app/share.ts`). Hors du lien : master, HOLD, FREEZE, MORPH et la position du hublot.
 
 ### 4.11 Enregistrement ✅
@@ -224,8 +235,10 @@ Bouton RECORD ou touche R : tout ce qu'on entend, en WAV 24 bits stéréo, tél�
 - `src/engine/` : le son. Aucune dépendance au navigateur, donc testable avec Node.
 - `src/app/` : réglages, logique MIDImix, MIDI, audio, hublot.
 - `src/components/`, `src/pages/play.astro` : la façade.
-- `src/pages/index.astro`, `src/app/listen.ts` : la page d'accueil (`/`), en anglais comme l'instrument. Les huit scènes y jouent pour de vrai, avec le même moteur ; le hublot y est un pavé tactile, et la scène choisie s'envoie par lien ; rien n'y est enregistré.
-- `art/` : tout ce qui se voit et n'est pas du CSS. Les pièces de la façade modélisées dans Blender (`parts.py`), la peinture et le cadran (`flat.py`), l'usure et le ruban adhésif (`wear.py`), la mise en place dans `src/assets/` (`pack.py`), puis les photos de l'accueil : `front.mjs` relève la façade de l'app, `studio.py` monte la machine entière et la photographie, `photos.py` recadre.
+- `src/pages/index.astro`, `src/app/listen.ts` : la page d'accueil (`/`), en anglais comme l'instrument. Les huit scènes y jouent pour de vrai, avec le même moteur ; le hublot y est un pavé tactile, et la scène choisie s'envoie par lien ; rien n'y est enregistré. Chaque scène a sa photo, et l'une se fond dans l'autre comme les sons.
+- `src/app/about.ts`, `src/components/Meta.astro` : ce que Bourdon dit de lui-même aux réseaux sociaux, aux moteurs de recherche et aux moteurs IA (balises, données structurées, questions de l'accueil, `/llms.txt`, `/robots.txt`, `/sitemap.xml`). Adresse publique : `https://bourdon.yoandev.co` (`astro.config.mjs`, ou la variable `SITE`). Cartes de partage : `art/cards.mjs`.
+- `src/app/handoff.ts` : de l'accueil à l'instrument sans couper le son. La page n'est pas rechargée : son contenu est remplacé, et l'instrument reprend le moteur qui joue, le fondu en cours et la position du hublot. Le volume et le MORPH du joueur reviennent ; une scène qu'il a enregistrée au même numéro n'est pas touchée. Son coupé, les liens restent des liens ordinaires.
+- `art/` : tout ce qui se voit et n'est pas du CSS. Les pièces de la façade modélisées dans Blender (`parts.py`), la peinture et le cadran (`flat.py`), l'usure et le ruban adhésif (`wear.py`), la mise en place dans `src/assets/` (`pack.py`), puis les photos de l'accueil : `front.mjs` relève la façade de l'app, `studio.py` monte la machine entière et la photographie, `photos.py` recadre. Les huit lieux : `fronts.mjs` relève la façade dans chaque scène, `lit.py` en isole ce qui brille, `places.py` bâtit les décors et photographie.
 - Usure (31/12/2026) : l'objet a vécu. Elle se voit là où passent les doigts, jamais sous une valeur à lire.
 - Façade (31/12/2026) : elle doit se lire comme un vrai objet d'époque. Pas d'effet d'écran : une valeur se lit sur une graduation éclairée, une fenêtre de verre fumé ou une aiguille.
 - `src/assets/` : matières, potards, hublot et décor imprimé, générés avec Nano Banana 3 (Google) le 31/12/2026, puis recadrés et allégés.
@@ -244,4 +257,4 @@ Bouton RECORD ou touche R : tout ce qu'on entend, en WAV 24 bits stéréo, tél�
 
 1. **Liste des intervalles** : faut-il des couleurs plus tendues, comme la seconde mineure ou le triton ?
 2. **SWELL** : à juger à l'usage face à un envoi momentané dans l'echo, le « throw » de DubStemMix.
-3. **Équilibre des quatre sources** : à régler à l'oreille.
+3. **Équilibre des huit sources** : à régler à l'oreille.

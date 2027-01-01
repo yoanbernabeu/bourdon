@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { STARTER } from '../src/engine/patterns.ts';
-import { params } from '../src/app/params.ts';
+import { EDITION, params } from '../src/app/params.ts';
 import { FACTORY, Scenes } from '../src/app/scenes.ts';
-import { decode, encode, table } from '../src/app/share.ts';
+import { decode, encode, former, table } from '../src/app/share.ts';
 
 test('a scene goes through a link and comes back the same', (t) => {
   for (const s of FACTORY) {
@@ -18,12 +18,16 @@ test('a scene goes through a link and comes back the same', (t) => {
 });
 test('a damaged link is refused', () => {
   const link = encode({ ...FACTORY[0]!, drums: STARTER });
-  for (const bad of ['', 'x', '%%%', link.slice(0, -1), link.slice(0, 200), 'B' + link.slice(1), link.slice(0, 90) + (link[90] === 'B' ? 'C' : 'B') + link.slice(91), 'A'.repeat(300), 'A'.repeat(9000)]) assert.equal(decode(bad), null, bad.slice(0, 20));
+  for (const bad of ['', 'x', '%%%', link.slice(0, -1), link.slice(0, 200), 'z' + link.slice(1), link.slice(0, 90) + (link[90] === 'B' ? 'C' : 'B') + link.slice(91), 'A'.repeat(300), 'A'.repeat(9000)]) assert.equal(decode(bad), null, bad.slice(0, 20));
 });
+const print = (x: typeof table) => createHash('sha256').update(x.map((x) => `${x.id}:${x.top}`).join()).digest('hex').slice(0, 16);
 test('links already sent stay readable: when this fails, raise EDITION and keep the former table', () => {
-  assert.equal(createHash('sha256').update(table.map((x) => `${x.id}:${x.top}`).join()).digest('hex').slice(0, 16), 'c5cd2849164c5c61');
+  assert.equal(print(former), 'c5cd2849164c5c61'); assert.equal(print(table), '7bec6631de4768d9');
+  const old = decode('AQhEZWVwIHNlYawFwpmWZgUSWAAmYIFgAD1yZvMzM1LGJAATMCPpmSTdmbmbMwJjrmZJmCnQAA3TGZzN_-VG35mEzI7_mYVgcz5m__pobYACZqPO5mHr2Z____la2MAEAAcBAAISwAAAAAABnMAAGMYxgWZgAgPW5nBM2ZmBM1_8Fmf_2TNZmAkIZUQAoOFAIimaAAszaXDDLVMztczNcvsyorVcTSwAAHAADgABwAA9IAAAAApAAAAAAOAI')!;   // sent when there were four sources
+  assert.equal(old.name, 'Deep sea');
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map((i) => { const p = params.get(`v${i}.source`)!; return p.text(p.plain(old.values[p.id]!)); }), ['Organ', 'Saw', 'Air', 'Air', 'Organ', 'Organ']);
 });
 test('a scene that came by a link is found again after a reload', () => {
-  const guest = decode(encode({ ...FACTORY[1]!, drums: STARTER }))!, s = new Scenes(JSON.parse(JSON.stringify({ edition: 4, slots: [], current: -1, guest })));
+  const guest = decode(encode({ ...FACTORY[1]!, drums: STARTER }))!, s = new Scenes(JSON.parse(JSON.stringify({ edition: EDITION, slots: [], current: -1, guest })));
   assert.equal(s.now!.name, 'Tanpura'); assert.deepEqual(s.guest!.values, guest.values); assert.equal(new Scenes({ guest: 4 }).now, null);
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { EVERY, Store, params, upgrade } from '../src/app/params.ts';
+import { EDITION, EVERY, Store, params, upgrade } from '../src/app/params.ts';
 import { Needle, deflect } from '../src/app/ladder.ts';
 import { KIT, Surface } from '../src/app/surface.ts';
 
@@ -70,6 +70,8 @@ test('older saves keep their pace', () => {
     assert.equal(s.text('b2.every'), name, String(edition)); assert.equal(s.text('b1.every'), name);
     if (edition !== 3 && edition !== 4) assert.equal(new Store(upgrade({ 'b6.every': i / (n - 1) }, edition)).text('b6.every'), name);
   });
+  for (const edition of [undefined, 2, 3, 4]) ['Saw', 'Organ', 'String', 'Air'].forEach((name, i) => assert.equal(new Store(upgrade({ 'v1.source': i / 3 }, edition)).text('v1.source'), name));
+  assert.equal(new Store(upgrade({ 'v1.source': 1 }, EDITION)).text('v1.source'), 'Hum');
   assert.equal(new Store(upgrade({ 'b1.every': 0 }, undefined)).text('b1.every'), 'Held');
 });
 

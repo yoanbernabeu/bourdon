@@ -6,9 +6,26 @@ import heroTall from '../assets/photo-hero-tall.webp';
 import hands from '../assets/photo-hands.webp';
 import meter from '../assets/photo-meter.webp';
 import finger from '../assets/photo-porthole.webp';
+import type { ImageMetadata } from 'astro';
+import Meta from '../components/Meta.astro';
+import { ABOUT, QUESTIONS, TITLE, graph } from '../app/about.ts';
 import { STARTER } from '../engine/patterns.ts';
 import { FACTORY } from '../app/scenes.ts';
 import { encode } from '../app/share.ts';
+
+const byName = (files: Record<string, { default: ImageMetadata }>) => Object.keys(files).sort().map((k) => files[k]!.default);
+const places = byName(import.meta.glob('../assets/place-?.webp', { eager: true })), small = byName(import.meta.glob('../assets/place-?-small.webp', { eager: true }));
+/** What each photograph shows, for those who cannot see it. */
+const seen = [
+  'the instrument on the chequered floor of a stone nave, with stained glass far behind and sunbeams coming down.',
+  'the instrument on a red rug in the evening sun, with a tanpura leaning against the wall and a brass bowl beside it.',
+  'the instrument at night in a ring of candles, before a great gong and standing stones.',
+  'the instrument on the sea floor, under rippling light, with weed on either side.',
+  'the instrument in an engine room, in front of a large fan, between pipes and a transformer.',
+  'the instrument on the sand of another planet, under an aurora and a low sun.',
+  'the instrument in a yard of rusted iron sheets, in the rain, under hanging bells.',
+  'the instrument on a table by the window of a night train, with a small lamp and the lights of a town going by.',
+];
 
 const first = FACTORY[0]!, letters = encode({ ...first, drums: first.drums ?? STARTER });
 
@@ -22,17 +39,8 @@ const moves = [
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
-    <meta name="description" content="Bourdon is a six-voice drone instrument that runs in your browser. Play it with the mouse or an Akai MIDImix. Nothing to install." />
-    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="Bourdon, a drone instrument in your browser" />
-    <meta property="og:description" content="Hold one note. Stay a while. Six voices, eight scenes, nothing to install." />
-    <meta property="og:image" content={new URL('/preview.jpg', Astro.site)} />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#0c0705" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <Meta title={TITLE} about={ABOUT} image="/preview.jpg" alt="Bourdon, a drone instrument with a dark, worn front between two walnut cheeks, beside the words: Hold one note. Stay a while." color="#0c0705" data={graph(Astro.site!)} />
     <link rel="preload" as="image" href={hero.src} media="(min-width: 900px)" />
-    <title>Bourdon, a drone instrument in your browser</title>
   </head>
   <body class="home font-sans">
     <main>
@@ -49,8 +57,23 @@ const moves = [
       </section>
 
       <section id="listen" class="panel listen" aria-labelledby="listen-title">
+        <div class="listen-words">
+          <h2 id="listen-title">Eight places to begin</h2>
+          <p class="lead">These are not recordings. The instrument itself is playing on this page, so no two visits sound the same. Headphones help.</p>
+        </div>
+        <div class="places">
+          {FACTORY.map((s, i) => <img data-place={i} data-shown={i === 0 ? '' : undefined} src={places[i]!.src} srcset={`${small[i]!.src} 800w, ${places[i]!.src} 1800w`} sizes="100vw" width="1800" height="1200" loading="lazy" alt={`${s.name}: ${seen[i]}`} />)}
+        </div>
+        <ol class="scenes">
+          {FACTORY.map((s, i) => (
+            <li>
+              <button type="button" class="scene-key" data-listen={i} aria-pressed="false" aria-label={`Play ${s.name}`}>{i + 1}</button>
+              <span class="tape" style={`rotate:${[-0.8, 0.5, -0.3, 0.9, -0.6, 0.3, -1, 0.6][i]}deg`}>{s.name}</span>
+            </li>
+          ))}
+        </ol>
         <div class="listen-view">
-          <div class="relative mx-auto aspect-square w-full max-w-[460px]">
+          <div class="relative mx-auto aspect-square w-full max-w-[420px]">
             <div class="glass"></div>
             <canvas id="view" class="absolute inset-[12.5%] h-[75%] w-[75%] rounded-full" aria-hidden="true"></canvas>
             <div class="shine"></div>
@@ -58,24 +81,15 @@ const moves = [
             <p id="hint" class="pointer-events-none absolute inset-x-0 bottom-[27%] text-center text-[16px] text-shadow-lg" aria-live="polite"></p>
             <div id="pad" class="listen-pad"><span id="finger" aria-hidden="true"></span></div>
           </div>
-          <div class="listen-desk">
-            <div class="vu" aria-hidden="true"><div class="vu-window"><div id="needle" class="vu-hand"></div></div></div>
-            <p id="listen-note" class="readout listen-note" aria-live="polite">Pick a scene</p>
-            <button type="button" id="listen-power" class="rocker rocker-lacquer text-[15px]" aria-pressed="false"><i style="width:69px;height:36px"></i>Power</button>
+          <div>
+            <div class="listen-desk">
+              <div class="vu" aria-hidden="true"><div class="vu-window"><div id="needle" class="vu-hand"></div></div></div>
+              <p id="listen-note" class="readout listen-note" aria-live="polite">Pick a scene</p>
+              <button type="button" id="listen-power" class="rocker rocker-lacquer text-[15px]" aria-pressed="false"><i style="width:69px;height:36px"></i>Power</button>
+            </div>
+            <p id="listen-about" class="listen-about">{first.about}</p>
+            <p class="listen-open"><a class="page-key big-key lit-key" href="/play">Open the full instrument</a><span id="listen-stays">It starts silent, and waits for you.</span></p>
           </div>
-        </div>
-        <div>
-          <h2 id="listen-title">Eight places to begin</h2>
-          <p class="lead">These are not recordings. The instrument itself is playing on this page, so no two visits sound the same. Headphones help.</p>
-          <ol class="scenes">
-            {FACTORY.map((s, i) => (
-              <li>
-                <button type="button" class="scene-key" data-listen={i} aria-pressed="false" aria-label={`Play ${s.name}`}>{i + 1}</button>
-                <span class="tape" style={`rotate:${[-0.8, 0.5, -0.3, 0.9, -0.6, 0.3, -1, 0.6][i]}deg`}>{s.name}</span>
-                <span class="about">{s.about}</span>
-              </li>
-            ))}
-          </ol>
         </div>
       </section>
 
@@ -104,7 +118,7 @@ const moves = [
         <div class="spread-words">
           <h2 id="voices-title">Six voices, one root</h2>
           <p>Choose a note on the small keyboard and every voice gathers around it, each at its own interval. Tuning is pure, as on a tanpura or a hurdy-gurdy, until you ask for equal.</p>
-          <p>A voice can be a stack of saws, a rank of organ pipes, a bowed string or a tuned breath. Bring two of them close and they start to beat. Turn Beat to choose how fast.</p>
+          <p>A voice can be a stack of saws, a rank of organ pipes, a bowed string or a tuned breath. It can also be a rubbed bowl, a harmonium reed, a small choir or the hum of a transformer. Bring two of them close and they start to beat. Turn Beat to choose how fast.</p>
         </div>
       </section>
 
@@ -126,6 +140,7 @@ const moves = [
         <div class="spread-words">
           <h2 id="time-title">Leave it running</h2>
           <p>Cross from one scene to another over three minutes. Freeze the reverb and change everything underneath it. Let the drums strike where you drew them, or only when chance agrees.</p>
+          <p>Or switch on Autopilot and walk away. Voices leave and return as something else, the room changes shape, the root moves on. It can go on all night, and it never plays the same night twice.</p>
           <p>When it gets good, press Record. You get a WAV file of what you hear, up to about four hours long. It stays on your computer.</p>
         </div>
       </section>
@@ -145,13 +160,21 @@ const moves = [
         </dl>
       </section>
 
+      <section class="panel questions" aria-labelledby="questions-title">
+        <h2 id="questions-title">Before you ask</h2>
+        <dl>{QUESTIONS.map(([q, a]) => <div><dt>{q}</dt><dd>{a}</dd></div>)}</dl>
+      </section>
+
       <section class="walnut-bar last" aria-labelledby="last-title">
         <h2 id="last-title">It is already warm.</h2>
         <a class="page-key big-key lit-key" href="/play">Play Bourdon</a>
         <p>On a computer or a phone. For the MIDImix, use Chrome or Edge. No account, no download.</p>
       </section>
     </main>
-    <footer>Bourdon is an independent project, not affiliated with Akai Professional.</footer>
+    <footer>
+      <p class="made">Made by <a class="scene-text" href="https://yoandev.co">YoanDev</a></p>
+      <p>Bourdon is an independent project, not affiliated with Akai Professional.</p>
+    </footer>
     <script>import '../app/listen.ts';</script>
   </body>
 </html>

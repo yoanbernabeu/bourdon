@@ -1,13 +1,15 @@
 // A scene inside a link: the whole sound is written after the # of the address, so no server ever sees it.
 import { BARS, LANES, STEPS, type DrumLines } from '../engine/patterns.ts';
 import { valid } from './drums.ts';
-import { params } from './params.ts';
+import { params, upgrade } from './params.ts';
 import { ids, type Scene } from './scenes.ts';
 
 /** Raise it when `table` changes, and keep the former table to read the links already sent. */
-const EDITION = 1;
+const EDITION = 2;
 /** What a link holds, in order: the setting, and the bits it takes. A choice is written exactly, a sweep in 4096 steps. */
 export const table = ids.map((id) => { const { steps } = params.get(id)!; return { id, top: steps ? steps - 1 : 4095, bits: steps ? Math.ceil(Math.log2(steps)) : 12 }; });
+/** Links of the first days knew four sources. */
+export const former = table.map((x) => (x.id.endsWith('.source') ? { ...x, top: 3, bits: 2 } : x));
 
 class Writer {
   bytes: number[] = []; private n = 0;
@@ -46,9 +48,11 @@ export function decode(text: string): Scene | null {
     const all = Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)), bytes = all.subarray(0, -2);
     if (all.length < 4 || sum(bytes) !== (all.at(-2)! << 8 | all.at(-1)!)) return null;
     const r = new Reader(bytes);
-    if (r.take(8) !== EDITION) return null;
+    const edition = r.take(8);
+    if (edition !== 1 && edition !== EDITION) return null;
     const name = tidy(new TextDecoder().decode(Uint8Array.from({ length: r.take(8) }, () => r.take(8))));
-    const values = Object.fromEntries(table.map(({ id, top, bits }) => [id, Math.min(1, r.take(bits) / top)]));
+    const read = Object.fromEntries((edition === 1 ? former : table).map(({ id, top, bits }) => [id, Math.min(1, r.take(bits) / top)]));
+    const values = (edition === 1 ? upgrade(read, 4) : read) as Record<string, number>;
     const lines = Object.fromEntries(LANES.map((lane) => {
       const bars: string[] = [];
       for (let bar = 0; bar < BARS; bar++) bars.push(bar > 0 && r.take(1) ? bars[bar - 1]! : Array.from({ length: STEPS }, () => { if (!r.take(1)) return '.'; const open = r.take(1), force = r.take(4); return open ? String.fromCharCode(96 + force) : String(force); }).join(''));

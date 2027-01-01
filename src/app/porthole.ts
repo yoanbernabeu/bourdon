@@ -15,9 +15,10 @@ export function porthole(canvas: HTMLCanvasElement, settings: () => EngineSettin
   let last = performance.now(), ripple = 0, sun = 0, echo = 0;
 
   const frame = (now: number) => {
+    if (!canvas.isConnected) return;   // the page has been replaced
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    const size = Math.round(canvas.clientWidth * devicePixelRatio);
+    const size = Math.round(canvas.getBoundingClientRect().width * devicePixelRatio);
     if (canvas.width !== size) canvas.width = canvas.height = size;
     const s = settings(), m = meters(), R = size / 2, lit = on(), px = devicePixelRatio;
     g.setTransform(1, 0, 0, 1, R, R);

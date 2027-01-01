@@ -30,9 +30,17 @@ export const EVERY: readonly (readonly [number, string, number?])[] = [
   [32, '8 beats'], [28, '7 beats'], [24, '6 beats'], [20, '5 beats'], [16, '4 beats'], [12, '3 beats'], [8, '2 beats'], [8, 'Backbeat', 4], [7, '7/16'],
   [6, '3/8'], [5, '5/16'], [4, '1 beat'], [4, 'Offbeat', 2], [3, '3/16'], [2, '1/8'], [1, '1/16'], [-1, 'Grid'],
 ];
-/** Older saves: the detents of EVERY have moved twice, when Backbeat and Offbeat came, then Grid. */
+/** Written with every save. Raise it when the detents of a choice move, and teach `upgrade` the former ones. */
+export const EDITION = 5;
+/** Older saves: there were four sources, then eight. */
 export function upgrade(values: Record<string, unknown>, edition: unknown) {
-  if (edition === 4 || edition === 3) return values;
+  if (edition === EDITION) return values;
+  const out = edition === 4 || edition === 3 ? { ...values } : paces(values, edition);
+  for (let i = 0; i < VOICES; i++) { const id = `v${i + 1}.source`, x = out[id]; if (typeof x === 'number') out[id] = Math.round(3 * x) / (SOURCES.length - 1); }
+  return out;
+}
+/** Older still: the detents of EVERY have moved twice, when Backbeat and Offbeat came, then Grid. */
+function paces(values: Record<string, unknown>, edition: unknown) {
   const out = edition === 2 ? { ...values } : first(values);
   for (let strip = 1; strip <= 5; strip++) {
     const id = `b${strip}.every`, x = out[id], held = strip === 1 ? 1 : 0;
@@ -154,7 +162,7 @@ export class Store {
   private listeners: Listener[] = [];
   /** The player's own drum pattern. Call `touch` after changing them. */
   drums = new Drums();
-  touch() { for (const l of this.listeners) l('drums', undefined); }
+  touch(from?: unknown) { for (const l of this.listeners) l('drums', from); }
   constructor(saved: Record<string, unknown> = {}) {
     for (const p of params.values()) {
       const s = saved[p.id];

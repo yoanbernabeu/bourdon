@@ -1,0 +1,37 @@
+---
+// Everything that is said about a page outside of the page: search engines, social networks, home screens.
+interface Props { title: string; about: string; image: string; alt: string; color: string; card?: string; data: object }
+const { title, about, image, alt, color, card = title, data } = Astro.props;
+const url = new URL(Astro.url.pathname.replace(/\/?$/, '/'), Astro.site), picture = new URL(image, Astro.site);
+---
+<title>{title}</title>
+<meta name="description" content={about} />
+<link rel="canonical" href={url} />
+<meta name="author" content="YoanDev" />
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Bourdon" />
+<meta property="og:locale" content="en_US" />
+<meta property="og:url" content={url} />
+<meta property="og:title" content={card} />
+<meta property="og:description" content={about} />
+<meta property="og:image" content={picture} />
+<meta property="og:image:type" content="image/jpeg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content={alt} />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={card} />
+<meta name="twitter:description" content={about} />
+<meta name="twitter:image" content={picture} />
+<meta name="twitter:image:alt" content={alt} />
+<meta name="theme-color" content={color} />
+<meta name="application-name" content="Bourdon" />
+<meta name="apple-mobile-web-app-title" content="Bourdon" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
+<link rel="apple-touch-icon" href="/icon-180.png" />
+<link rel="manifest" href="/bourdon.webmanifest" />
+<script is:inline type="application/ld+json" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />

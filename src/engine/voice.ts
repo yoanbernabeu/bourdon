@@ -1,7 +1,8 @@
 // One drone voice: two layers a few beats apart, a saturated ladder filter, a stereo ensemble, and slow drifts that
 // never line up. Nothing in it stands still: pitch, level and place of every oscillator wander on their own.
-import { CHUNK, Line, Noise, Ramp, TAU, clamp, follow } from './dsp.ts';
+import { CHUNK, Line, Noise, Ramp, TAU, band, clamp, follow } from './dsp.ts';
 import type { VoiceSettings } from './settings.ts';
+import { Bowl, Choir, Hum, Reed, type Source } from './sources.ts';
 
 const UNISON = 3, PARTIALS = 16, LOOP = 8192, BANDS = 5;
 // Organ stops: which harmonics a rank of pipes is made of.
@@ -26,6 +27,7 @@ export class Voice {
 
   private sr: number;
   private noise: Noise;
+  private more: Source[];   // the sources after Air
   private pitch = Number.NaN;   // semitones above C2, glides
   private level = 0; private swell = 0; private color = 0.5;
   private source = -1; private swap = 0;
@@ -34,7 +36,7 @@ export class Voice {
   private cos = [new Float64Array(PARTIALS), new Float64Array(PARTIALS)];
   private ampL = Array.from({ length: 2 * PARTIALS }, () => new Ramp()); private ampR = Array.from({ length: 2 * PARTIALS }, () => new Ramp());
   private loop = [new Float32Array(LOOP), new Float32Array(LOOP)];
-  private loopLp = [0, 0]; private delay = [new Ramp(), new Ramp()]; private write = 0; private breath = 0;
+  private loopLp = [0, 0]; private under = [0, 0]; private delay = [new Ramp(), new Ramp()]; private write = 0; private breath = 0;
   private bp = new Float64Array(4 * BANDS); private ladder = new Float64Array(8); private cutoff = new Ramp(); private box = new Float64Array(12);
   private chaos = new Float64Array(3); private weather = new Float64Array(3); private shake = [new Line(512), new Line(512)]; private depth = new Ramp(); private resonance = 1.15;
   private vowel = 0; private dips = 0; private before = 0; private after = 0; private even = new Ramp(); private clock = 0; private turn = 0; private wandered = new Float64Array(128); private wanders: Float64Array; private pluckIn = 0.4; private pluck = 0;
@@ -49,6 +51,8 @@ export class Voice {
     this.sr = sampleRate;
     this.noise = new Noise(Math.imul(0x9e3779b9, index + 1));
     this.wanders = Float64Array.from({ length: 64 }, () => 0.5 * (this.noise.next() + 1));
+    const own = new Noise(Math.imul(0x6c8e9cf5, index + 1)), wander = (k: number, seconds: number) => this.wander(k, seconds);
+    this.more = [Bowl, Reed, Choir, Hum].map((S) => new S(sampleRate, own, wander));
     this.room = new Line(0.03 * sampleRate);
     for (let d = 0; d < 3; d++) this.chaos[d] = [2, 3, 22][d]! + 6 * this.noise.next();
     const turn = () => 0.5 * (this.noise.next() + 1);
@@ -121,7 +125,8 @@ export class Voice {
     if (this.source === 0) this.saw(hz, beat, body, n);
     else if (this.source === 1) this.organ(hz, beat, body, cutoff, n);
     else if (this.source === 2) this.string(hz, beat, body, n);
-    else this.air(hz, beat, body, n);
+    else if (this.source === 3) this.air(hz, beat, body, n);
+    else this.more[this.source - 4]!.render(this.l, this.r, hz, beat, body, n);
     const shaped = Math.max(mod[FOLD]!, mod[VOWEL]!), was = shaped > 1e-4 ? this.energy(n) : 0;
     this.fold(mod[FOLD]!, n);
     this.speak(mod[VOWEL]!, n);
@@ -221,7 +226,9 @@ export class Voice {
       this.loopLp[c] = lp;
       this.write = w;
     }
-    const a = this.mix[0]!, b = this.mix[1]!, near = 0.17 * Math.min(1.3, (C2 / hz) ** 0.8), far = 0.25 * near;
+    const sink = 1 - Math.exp((-TAU * 0.25 * Math.max(0, hz - C2)) / this.sr);   // the loop also holds on to what lies below the note: unheard, but it would choke the filter
+    for (let c = 0; c < 2; c++) { const x = this.mix[c]!; let z = this.under[c]!; for (let i = 0; i < n; i++) { z += sink * (x[i]! - z); x[i]! -= z; } this.under[c] = z; }
+    const a = this.mix[0]!, b = this.mix[1]!, up = Math.max(0, Math.log2(hz / C2)), near = 0.17 * Math.min(1.3, (C2 / hz) ** 0.8) * 10 ** ((5 * up + 1.7 * up * up) / 20), far = 0.25 * near;
     for (let i = 0; i < n; i++) { this.l[i] = near * a[i]! + far * b[i]!; this.r[i] = far * a[i]! + near * b[i]!; }
     for (let c = 0; c < 2; c++) {
       const x = c ? this.r : this.l, dry = this.mix[c]!;
@@ -243,17 +250,7 @@ export class Voice {
     }
   }
 
-  /** Adds a band of `src` to `out`. */
-  private band(state: Float64Array, j: number, hz: number, k: number, gain: number, src: Float32Array, out: Float32Array, n: number) {
-    const g = Math.tan((0.5 * TAU * Math.min(0.45 * this.sr, hz)) / this.sr), a1 = 1 / (1 + g * (g + k)), a2 = g * a1, a3 = g * a2;
-    let s1 = state[j]!, s2 = state[j + 1]!;
-    for (let i = 0; i < n; i++) {
-      const v3 = src[i]! - s2, v1 = a1 * s1 + a2 * v3, v2 = s2 + a2 * s1 + a3 * v3;
-      s1 = 2 * v1 - s1; s2 = 2 * v2 - s2;
-      out[i]! += gain * v1;
-    }
-    state[j] = s1; state[j + 1] = s2;
-  }
+  private band(state: Float64Array, j: number, hz: number, k: number, gain: number, src: Float32Array, out: Float32Array, n: number) { band(state, j, hz, k, gain, this.sr, src, out, n); }
 
   private energy(n: number) { let e = 0; for (let i = 0; i < n; i++) e += this.l[i]! * this.l[i]! + this.r[i]! * this.r[i]!; return e / n; }
   /** Whatever the timbre does, the voice stays as loud as it was: a slow hand on the gain. */

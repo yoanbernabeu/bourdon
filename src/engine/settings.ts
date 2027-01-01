@@ -2,7 +2,7 @@ import type { DrumLines } from './patterns.ts';
 
 // What the sound engine needs to know, in plain units. Sent whole to the audio thread at every change.
 export const VOICES = 6;
-export const SOURCES = ['Saw', 'Organ', 'String', 'Air'] as const;
+export const SOURCES = ['Saw', 'Organ', 'String', 'Air', 'Bowl', 'Reed', 'Choir', 'Hum'] as const;
 /** What the movement of a voice acts upon. */
 export const MOVES = ['Color', 'Level', 'Pan', 'Pitch', 'Body', 'Fold', 'Vowel'] as const;
 

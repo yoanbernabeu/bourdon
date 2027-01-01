@@ -3,10 +3,12 @@ import '../styles/global.css';
 import Dial from '../components/Dial.astro';
 import Fader from '../components/Fader.astro';
 import Knob from '../components/Knob.astro';
+import Meta from '../components/Meta.astro';
 import Meter from '../components/Meter.astro';
 import Pattern from '../components/Pattern.astro';
 import Rocker from '../components/Rocker.astro';
 import name from '../assets/name.webp';
+import { PLAY_ABOUT, PLAY_TITLE, app } from '../app/about.ts';
 import { ROOTS } from '../app/params.ts';
 import { FACTORY } from '../app/scenes.ts';
 import { PAGES } from '../app/surface.ts';
@@ -19,16 +21,7 @@ const strips = [0, 1, 2, 3, 4, 5, 6, 7];
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, viewport-fit=cover" />
-    <meta name="description" content="Bourdon, a six-voice drone instrument for the browser and the Akai MIDImix." />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="Play Bourdon" />
-    <meta property="og:description" content="A drone instrument in your browser. Open it, press play, stay a while." />
-    <meta property="og:image" content={new URL('/preview.jpg', Astro.site)} />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#1b1a17" />
-    <title>Bourdon</title>
+    <Meta title={PLAY_TITLE} about={PLAY_ABOUT} image="/preview-play.jpg" alt="Bourdon on the sand of another planet, under an aurora, beside the words: Open it, and play." color="#1b1a17" card="A drone to play, on Bourdon" data={{ '@context': 'https://schema.org', ...app(Astro.site!) }} />
   </head>
   <body class="front font-sans" data-view="pad">
     <main class="flex min-h-dvh min-w-[1240px]">
@@ -68,7 +61,7 @@ const strips = [0, 1, 2, 3, 4, 5, 6, 7];
           </div>
 
           <div id="pad" class="at-view relative grid cursor-crosshair touch-none place-items-center select-none">
-            <div class="round relative aspect-square h-[calc(100dvh-514px)] min-h-[252px]">
+            <div class="round relative aspect-square h-[calc(100dvh/var(--zoom,1)-514px)] min-h-[252px]">
               <div class="sky"></div>
               <div id="aura" class="aura"></div>
               <div class="glass"></div>
@@ -82,8 +75,9 @@ const strips = [0, 1, 2, 3, 4, 5, 6, 7];
 
           <div class="flex flex-col items-end justify-between py-2">
             <div class="plate at-power flex items-center gap-5">
-              <p data-midi class="max-w-[190px] text-right text-[15px] leading-tight text-ash" aria-live="polite"></p>
+              <p data-midi class="max-w-[170px] text-right text-[15px] leading-tight text-ash" aria-live="polite"></p>
               <button type="button" id="record" class="rocker rocker-lacquer text-[15px]" aria-pressed="false" title="Records what you hear, as a WAV file"><i style="width:69px;height:36px"></i><span id="record-text" class="tabular-nums">Record</span></button>
+              <button type="button" id="autopilot" class="rocker rocker-sky text-[15px]" aria-pressed="false" title="Lets the sound wander by itself, for hours. Morph sets its pace. Or the P key"><i style="width:69px;height:36px"></i>Autopilot</button>
               <button type="button" id="power" class="rocker rocker-lacquer text-[15px]" aria-pressed="false"><i style="width:69px;height:36px"></i>Power</button>
             </div>
             <div class="plate at-room flex items-end gap-1">
@@ -112,10 +106,13 @@ const strips = [0, 1, 2, 3, 4, 5, 6, 7];
           <div class="page-keys flex gap-1.5" role="group" aria-label="Pages of the console">
             {PAGES.map((p, i) => <button type="button" class="page-key text-[15px]" style="padding-inline:14px" data-page={i} aria-pressed="false">{p}</button>)}
           </div>
-          <p id="page-hint" class="ml-3 grow text-[15px] text-shadow-md"></p>
+          <p id="page-hint" class="ml-3 grow text-[15px] leading-[1.1] text-shadow-md"></p>
           <Dial id="chance" narrow />
           <Dial id="tempo" />
           <button type="button" id="tap" class="page-key flex items-center gap-2 text-[15px]" title="Tap the beat here, or on the B key"><span id="beat" class="jewel jewel-amber h-4 w-4"></span>Tap</button>
+          <button type="button" id="full" class="page-key grid place-items-center" style="padding-inline:11px" aria-pressed="false" aria-label="Full screen" title="Full screen, or the X key" hidden>
+            <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="full-in" d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" /><path class="full-out" d="M7 3v4H3M17 7h-4V3M13 17v-4h4M3 13h4v4" /></svg>
+          </button>
         </div>
 
         <section id="console" class="panel grid min-h-[448px] shrink-0 grid-cols-9 px-3 pt-2 pb-3" aria-label="Console">

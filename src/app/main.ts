@@ -1,15 +1,17 @@
 import { LANES, type DrumLines } from '../engine/patterns.ts';
 import type { Meters } from '../engine/settings.ts';
 import { MOVES, VOICES } from '../engine/settings.ts';
+import { Autopilot } from './autopilot.ts';
 import { Audio } from './audio.ts';
 import { Drums } from './drums.ts';
 import { Editor } from './editor.ts';
 import { Needle, deflect, fall, heights } from './ladder.ts';
+import { handoff } from './handoff.ts';
 import { Midi } from './midi.ts';
-import { BEATS, Store, b, params, upgrade, v } from './params.ts';
+import { BEATS, EDITION, Store, b, params, upgrade, v } from './params.ts';
 import { Coach, Hand, pad } from './pad.ts';
 import { porthole } from './porthole.ts';
-import { Morph, Scenes, atTempo, capture, type Scene } from './scenes.ts';
+import { FACTORY, Morph, Scenes, atTempo, capture, type Scene } from './scenes.ts';
 import { decode, encode } from './share.ts';
 import { KIT, MOVE, PATTERN, Surface, buttonTarget, faderTarget, knobTarget, soloTarget } from './surface.ts';
 
@@ -28,10 +30,12 @@ const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(sel
 const read = (key: string) => { try { return JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, unknown>; } catch { return {}; } };
 const keep = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };   // storage can be full or blocked
 const saved = read(SAVED);
-const store = new Store(upgrade(saved, saved.edition)), scenes = new Scenes(read(SCENES)), morph = new Morph(store);
-store.drums = new Drums(read(DRUMS), saved.groove);
-const audio = new Audio();
-const hand = new Hand();
+const { live } = handoff; handoff.live = null;   // the sound of the home page, still playing
+const own = new Store(upgrade(saved, saved.edition)), store = live?.store ?? own, scenes = new Scenes(read(SCENES)), morph = live?.morph ?? new Morph(store);
+if (!live) store.drums = new Drums(read(DRUMS), saved.groove);
+const autopilot = new Autopilot(store, () => FACTORY.map((_, i) => scenes.get(i)));
+const audio = live?.audio ?? new Audio();
+const hand = live?.hand ?? new Hand();
 let settings = store.settings();
 const send = () => audio.set(hand.lean(settings));
 let meters: Meters = { voices: Array(VOICES).fill(0), moves: Array(VOICES).fill(0), echo: 0, space: 0, peak: 0, beats: [0, 0, 0, 0, 0], pulse: 0, beat: 0.5, position: 0, note: -1 };
@@ -39,7 +43,7 @@ let power = false, problem = '';
 let started = false;   // a rhythm has been heard, or the player has set the tempo, since Power: from then on only the knob and Tap change it
 
 function silence() {
-  morph.cancel();
+  morph.cancel(); autopilot.drop();
   audio.panic();
   for (let i = 0; i < VOICES; i++) store.set(v(i, 'mute'), 1);
   for (let i = 0; i < 5; i++) store.set(b(i, 'mute'), 1);
@@ -75,8 +79,9 @@ store.subscribe((id) => {
     sending = true;   // one message for all the changes of one event; works in a hidden tab too
     queueMicrotask(() => { sending = false; started ||= power && store.inTime(); midi.refresh(); settings = store.settings(); send(); });
   }
-  clearTimeout(saving);
-  saving = window.setTimeout(() => { keep(SAVED, { edition: 4, ...store.saved() }); keep(DRUMS, { lines: store.drums.own }); }, 400);
+  const save = () => { saving = 0; keep(SAVED, { edition: EDITION, ...store.saved() }); keep(DRUMS, { lines: store.drums.own }); };
+  if (autopilot.busy) saving ||= window.setTimeout(save, 5000);   // it never rests: now and then is enough
+  else { clearTimeout(saving); saving = window.setTimeout(save, 400); }
   requestDraw();
 });
 
@@ -96,6 +101,9 @@ const rocker = (el: HTMLElement) => {
 const voiceName = (s: number) => (surface.page >= KIT ? BEATS[s]! : `Voice ${s + 1}`);
 const stripName = (s: number) => (s < 0 || s > 7 ? '' : s === 6 ? 'Echo ' : s === 7 ? 'Space ' : `${voiceName(s)} `);
 
+/** Autopilot is turning something on this page of the console. */
+const busyOn = (page: number) => page !== PATTERN && [0, 1, 2, 3, 4, 5].some((s) => [0, 1, 2].some((r) => autopilot.moves(knobTarget(page, s, r))));
+
 function draw() {
   for (const c of controls) {
     const id = target(c), p = params.get(id)!, x = store.get(id), text = store.text(id);
@@ -107,6 +115,7 @@ function draw() {
     // An arc says how much: a list of choices has none, and a voice that does not move steps back.
     c.slider.toggleAttribute('data-choice', Boolean(p.steps));
     c.el.toggleAttribute('data-idle', surface.page === MOVE && c.row < 2 && c.strip >= 0 && c.strip < VOICES && store.plain(`v${c.strip + 1}.depth`) < 0.01);
+    c.slider.toggleAttribute('data-auto', power && autopilot.moves(id));
     if (c.label) c.label.textContent = p.label;
     if (c.value) c.value.textContent = text;
     const waits = c.strip < 0 ? null : surface.waiting(c.strip, c.row);
@@ -123,10 +132,12 @@ function draw() {
     el.querySelector('span')!.textContent = name!; el.title = title!;
   }
   for (const n of all('[data-strip-name]')) n.textContent = voiceName(Number(n.dataset.stripName));
+  for (const b of all('[data-root]')) b.toggleAttribute('data-auto', power && Number(b.dataset.root) === store.plain('root') && autopilot.moves('root'));
   for (const b of all('[data-root]')) b.setAttribute('aria-pressed', String(Number(b.dataset.root) === store.plain('root')));
+  for (const b of all('[data-page]')) b.toggleAttribute('data-auto', power && busyOn(Number(b.dataset.page)));
   for (const b of all('[data-page]')) b.setAttribute('aria-pressed', String(Number(b.dataset.page) === surface.page));
   for (const n of all('[data-note]')) n.textContent = surface.page < KIT ? store.note(Number(n.dataset.note)) : surface.page >= KIT && n.dataset.note === '0' ? store.subNote() : '';
-  $('page-hint').textContent = (offered && 'Someone sent you this scene. Save it to keep it.') || (pointed >= 0 && scenes.get(pointed).about) || PAGE_HINTS[surface.page]!;
+  $('page-hint').textContent = (offered && 'Someone sent you this scene. Save it to keep it.') || (pointed >= 0 && scenes.get(pointed).about) || (power && autopilot.says) || PAGE_HINTS[surface.page]!;
   for (const el of all('[data-scene]')) {
     const i = Number(el.dataset.scene), s = scenes.get(i);
     el.setAttribute('aria-pressed', String(i === scenes.current && !asking));
@@ -147,7 +158,7 @@ function draw() {
   const back = offered ? '' : undo ? 'Undo' : scenes.slots[scenes.current] ? 'Restore' : '';
   $('scene-back').hidden = !back || asking; $('scene-back').textContent = back;
   $('scene-back').title = undo ? 'Bring back the scene as it was' : 'Bring back the original scene of this number';
-  $('record').setAttribute('aria-pressed', String(recording));
+  $('record').setAttribute('aria-pressed', String(recording)); $('autopilot').setAttribute('aria-pressed', String(autopilot.on));
   $('console').toggleAttribute('data-editing', surface.page === PATTERN);
   if (surface.page === PATTERN) editor.draw();
   $('power').setAttribute('aria-pressed', String(power));
@@ -159,12 +170,13 @@ function draw() {
 const small = matchMedia('(max-width: 1023px)');
 const touch = matchMedia('(pointer: coarse)');
 const FELT = 'bourdon.pad';
-const coach = new Coach(touch, Number(read(FELT).felt) || 0, () => requestDraw());
+const coach = new Coach(touch, Math.max(live?.felt ?? 0, Number(read(FELT).felt) || 0), () => requestDraw());
 function padChanged() { const { felt } = coach; coach.see(hand.held, power && !offered); if (coach.felt !== felt) keep(FELT, { felt: coach.felt }); }
 /** What stops the sound from being heard, in words. */
 function hint() {
-  if (!power) return 'Pick a scene to begin';
-  if (morph.running) return '';
+  return power ? (morph.running ? '' : quiet()) : 'Pick a scene to begin';
+}
+function quiet() {
   const rhythm = [0, 1, 2, 3, 4].some((i) => store.beatHeard(i) && store.get(b(i, 'level')) > 0.02);
   const quiet = !rhythm && !Array.from({ length: VOICES }, (_, i) => store.heard(i) && (store.get(v(i, 'level')) > 0.02 || store.on(v(i, 'swell')))).some(Boolean);
   if (!quiet) return '';
@@ -198,7 +210,7 @@ for (const c of controls) {
   });
   slider.addEventListener('pointermove', (e) => {
     if (!slider.hasPointerCapture(e.pointerId)) return;
-    const travel = c.knob ? 170 : slider.clientHeight - 34;
+    const travel = c.knob ? 170 : slider.getBoundingClientRect().height * (1 - 34 / slider.clientHeight);
     if (Math.abs(from - e.clientY) > 6) tapped = 0;
     store.set(id, start + (from - e.clientY) / (travel * (e.shiftKey ? 5 : 1)));
   });
@@ -245,6 +257,7 @@ async function setPower(on: boolean) {
   power = on; problem = ''; started = on && store.inTime();
   refresh(); void stayAwake();
   if (!power) {
+    autopilot.drop();
     if (recording) setTimeout(endRecording, 650);   // with the fade
     return audio.stop();
   }
@@ -259,7 +272,7 @@ $('power').addEventListener('click', () => { if (offered && !power) playOffer();
 let pointed = -1;   // the scene under the mouse, or focused: its name and description show before it is launched
 let asking = false, progress = 1, crossing = 0, undoTimer = 0;
 let undo: { slot: number; scene: Scene | null } | null = null;
-const keepScenes = () => { if (!keep(SCENES, { edition: 4, slots: scenes.slots, current: scenes.current, guest: scenes.guest })) problem = 'The browser refuses to store scenes'; };
+const keepScenes = () => { if (!keep(SCENES, { edition: EDITION, slots: scenes.slots, current: scenes.current, guest: scenes.guest })) problem = 'The browser refuses to store scenes'; };
 
 let offered: Scene | null = null;   // came by a link, waits to be played
 let shared = '', sharedTimer = 0;     // what the Share button answers
@@ -276,19 +289,32 @@ function launch(slot: number, scene = scenes.get(slot)) {
     if (!incoming) return;
     const next = incoming, now = store.drums.lines, fades = (i: number) => !done && !values[b(i, 'level')] && store.get(b(i, 'level')) > 0;
     store.drums.use(Object.fromEntries(LANES.map((lane, i) => [lane, fades(i) ? now[lane] : next[lane]])) as DrumLines, done);
-    store.touch();
+    store.touch(morph);
     incoming = done ? null : next;
   };
   incoming = drums ?? null;
   bring(silent);
   morph.start(steady ? atTempo(values, store.plain('tempo'), true) : values, silent ? 3 : store.plain('morph'), performance.now() / 1000, silent);
+  if (autopilot.on) autopilot.home(performance.now() / 1000, slot, values);
+  cross(bring);
+  refresh();
+}
+function cross(bring?: (done: boolean) => void) {
   clearInterval(crossing);
   crossing = window.setInterval(() => {
     if (morph.running) progress = morph.tick(performance.now() / 1000);
-    if (!morph.running) { clearInterval(crossing); if (progress >= 1) bring(true); incoming = null; }
+    if (!morph.running) { clearInterval(crossing); if (progress >= 1) bring?.(true); incoming = null; }
     requestDraw();
   }, 50);
-  refresh();
+}
+/** Takes over what the home page was playing. The player's own volume and Morph time come back; their scenes are not touched. */
+function takeOver(slot: number) {
+  if (scenes.slots[slot]) { scenes.current = surface.scene = -1; scenes.guest = FACTORY[slot]!; }
+  else { scenes.current = surface.scene = slot; scenes.guest = null; }
+  for (const id of ['master', 'morph']) store.set(id, own.get(id));
+  power = true; started = store.inTime();
+  store.touch(morph); keepScenes(); void midi.open(); void stayAwake();
+  if (morph.running) { progress = 0; cross(); }
 }
 function pickScene(slot: number) {
   problem = ''; pointed = -1; dismiss();
@@ -359,6 +385,30 @@ addEventListener('hashchange', receive);
 
 setInterval(() => { if (surface.page === PATTERN || surface.page === MOVE) { surface.blink = !surface.blink; midi.refresh(); } else surface.blink = true; }, 400);
 
+// ---- Autopilot --------------------------------------------------------------------------------------------------
+
+let flying = 0;
+function fly() {
+  if (!morph.running) autopilot.tick(performance.now() / 1000);
+  requestDraw();   // its lights go out a little after its last gesture
+  if (!autopilot.on && !autopilot.busy) { clearInterval(flying); flying = 0; setTimeout(() => { autopilot.rest(); requestDraw(); }, 3000); }
+}
+/** Takes the sound as it is, or a scene when there is none. Switched off, it ends its last gesture and leaves the rest. */
+function toggleAutopilot() {
+  problem = '';
+  if (autopilot.on) autopilot.stop();
+  else {
+    if (offered) playOffer();
+    else if (quiet()) { const calm = FACTORY.flatMap((s, i) => (s.values[b(1, 'level')] ? [] : [i])); launch(scenes.current >= 0 ? scenes.current : calm[Math.floor(calm.length * Math.random())]!); keepScenes(); }
+    else if (!power) void setPower(true);
+    autopilot.start(performance.now() / 1000, scenes.current);
+    if (morph.running) { const now = scenes.now; autopilot.home(performance.now() / 1000, scenes.current, now?.values); }
+    flying ||= window.setInterval(fly, 125);
+  }
+  requestDraw();
+}
+$('autopilot').addEventListener('click', toggleAutopilot);
+
 // ---- Recording --------------------------------------------------------------------------------------------------
 
 let recording = false;
@@ -383,6 +433,26 @@ $('record').addEventListener('click', () => void toggleRecording());
 audio.onTapeEnd = () => void endRecording();
 addEventListener('beforeunload', (e) => { if (recording) e.preventDefault(); });
 
+// ---- Full screen ------------------------------------------------------------------------------------------------
+
+const full = $('full');
+full.hidden = !document.fullscreenEnabled;   // some phones refuse it: there, Bourdon can be added to the home screen
+function toggleFull() {
+  if (!document.fullscreenEnabled) return;
+  (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => { /* refused: nothing changes */ });
+}
+full.addEventListener('click', toggleFull);
+/** In full screen the whole front grows with the screen, so that every knob is easier to read and to catch. */
+function fit() {
+  const on = Boolean(document.fullscreenElement), zoom = on && !small.matches ? Math.max(0.8, Math.min(innerWidth / 1280, innerHeight / 810)) : 1;
+  full.setAttribute('aria-pressed', String(on));
+  document.body.toggleAttribute('data-full', on && !small.matches);
+  document.body.style.setProperty('--zoom', zoom.toFixed(3));
+}
+document.addEventListener('fullscreenchange', fit);
+addEventListener('resize', fit);
+fit();
+
 let taps: number[] = [];
 function tap() {
   const now = performance.now();
@@ -404,6 +474,8 @@ addEventListener('keydown', (e) => {
   else if (n >= 0 && n < VOICES) store.toggle(buttonTarget(surface.page, n, false));
   else if (e.code === 'KeyB') tap();
   else if (e.code === 'KeyR') void toggleRecording();
+  else if (e.code === 'KeyP') toggleAutopilot();
+  else if (e.code === 'KeyX') toggleFull();
   else if (e.key === 'Escape' && asking) { asking = false; requestDraw(); }
   else if (e.key === 'Escape' && hand.held) porthold.free();
 });
@@ -457,5 +529,6 @@ audio.onMeters = (m) => {
 };
 porthole($<HTMLCanvasElement>('view'), () => settings, () => meters, () => power);
 for (const el of all('[data-midi]')) el.textContent = 'Switch on to connect the MIDImix';
+if (live) takeOver(live.slot);
 receive();
 draw();

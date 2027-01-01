@@ -38,7 +38,7 @@ test('Sync ties the movements to the tempo', () => {
   run(4); const x = levels(run(4).l, 0.125); for (let i = 0; i < 8; i++) assert.ok(x[4 * i]! > x[4 * i + 2]! - 0.5 && Math.max(x[4 * i]!, x[4 * i + 3]!) > Math.min(x[4 * i + 1]!, x[4 * i + 2]!) + 8, String(x));
 });
 test('no voice leans to one side, and the lows are the same left and right', () => {
-  for (let source = 0; source < 4; source++) {
+  for (let source = 0; source < SOURCES.length; source++) {
     const { run } = rig((s) => { for (const v of s.voices) Object.assign(v, { source, level: 0.7 }); }); run(5); const { l, r } = run(6);
     assert.ok(Math.abs(l.reduce((a, b) => a + b, 0) / l.length) < 0.004, SOURCES[source]);
     let a = 0, b = 0, a2 = 0, b2 = 0, m = 0, d = 0; const k = 1 - Math.exp((-2 * Math.PI * 50) / SR);
