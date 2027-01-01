@@ -1,0 +1,247 @@
+# Bourdon — PRD
+
+> Version 1.0 · 31 décembre 2026
+> Statut : **app web**, qui remplace le plugin MPC (abandonné et supprimé le 31/12/2026). Première version codée, à revoir ensemble.
+> Les décisions marquées ✅ viennent de Yoan ; le reste est une proposition.
+
+## 1. Vision
+
+Un instrument à drones dans le navigateur, joué avec une **Akai MIDImix** : six voix de synthèse qui sonnent en continu, deux tranches d'effets, et rien à préparer.
+
+**Promesse** : ouvrir la page, brancher la console, monter un fader, le drone est là. On le sculpte ensuite à la main pendant 20 à 60 minutes.
+
+Le geste de base est le fader, pas la note. Le temps se compte en secondes et en minutes : fondus lents, battements, dérives.
+
+## 2. Décisions de cadrage
+
+| Sujet | Décision |
+|---|---|
+| Support ✅ | **App web**, pas de plugin MPC |
+| Stack ✅ | **Astro, TypeScript, Tailwind** ; Web Audio (AudioWorklet) et Web MIDI ; ni React ni Vue ; aucun serveur |
+| Look ✅ | **Rétro-futuriste**, dans l'esprit du Minimoog et du Solar 42 |
+| Source sonore ✅ | **Synthèse pure** |
+| Console ✅ | **6 voix + 2 tranches d'effets** (7 = echo, 8 = space) |
+| Usage ✅ | **Performance autonome** : aucune note tenue, aucune séquence |
+| Harmonie ✅ | **Une fondamentale commune + un intervalle par voix** |
+| Rythmique ✅ | **Page BEAT** : sub, percussions et découpage des drones, sans séquenceur à pas (31/12/2026, remplace « pas de boîte à rythmes ») |
+| Nom ✅ | **Bourdon** |
+| Navigateurs | Chrome et Edge. Safari : à la souris seulement, il ne gère pas le MIDI (non testé) |
+| Langue de l'interface | Anglais |
+| Licence | MIT (proposition) |
+
+## 3. Akai MIDImix
+
+Mapping d'usine, relevé et vérifié pour DubStemMix, canal MIDI 1.
+
+| Contrôle | Message |
+|---|---|
+| Potards, tranches 1 à 8 (haut, milieu, bas) | CC 16-17-18 · 20-21-22 · 24-25-26 · 28-29-30 · 46-47-48 · 50-51-52 · 54-55-56 · 58-59-60 |
+| Faders, tranches 1 à 8 | CC 19, 23, 27, 31, 49, 53, 57, 61 |
+| Fader master | CC 62 |
+| MUTE, tranche *i* | Note 1 + 3(*i*−1) |
+| REC ARM, tranche *i* | Note 3 + 3(*i*−1) |
+| BANK LEFT / BANK RIGHT / SOLO | Notes 25 / 26 / 27 |
+| LED | Note On sur la note du bouton : 127 allumée, 0 éteinte |
+
+## 4. Fonctionnalités
+
+### 4.1 Une voix
+
+Chaque voix est une paire d'oscillateurs ou de résonateurs, suivie d'un filtre, d'un mouvement lent et de deux envois (echo, space).
+
+| Source | Caractère |
+|---|---|
+| **SAW** | Six dents de scie instables et deux impulsions à largeur mobile |
+| **ORGAN** | Seize harmoniques par couche, qui gonflent et se déplacent chacune à leur rythme |
+| **STRING** | Deux cordes frottées et pincées de temps en temps, chevalet courbe et caisse en bois, esprit tanpura |
+| **AIR** | Souffle accordé sur cinq harmoniques, comme un chœur lointain |
+
+Toutes passent par un filtre en échelle saturé, puis par un ensemble stéréo à quatre copies qui laisse les graves au centre. Sous 120 Hz environ, les drones sont en mono, et aucune voix n'a de composante continue.
+
+### 4.2 Console : tranches 1 à 6 (voix)
+
+| Contrôle | PLAY | TUNE | SOUND | MOVE |
+|---|---|---|---|---|
+| Potard haut | **COLOR** : sombre → brillant | **INTERVAL** | **SOURCE** | **MOVES** : ce qui bouge |
+| Potard milieu | **MOTION** : quantité de dérive | **BEAT** : battement, 0 à 8 Hz | **BODY** : timbre propre à la source | **RATE** : 100 s par tour à 12 Hz |
+| Potard bas | **SPACE** : envoi reverb | **OCTAVE** : −2 à +2 | **ECHO** : envoi delay | **DEPTH** : quantité, 0 par défaut |
+
+Sur toutes les pages de voix :
+
+- **Fader** : niveau de la voix.
+- **MUTE** : fait disparaître ou revenir la voix en **fondu** (durée FADE, § 4.6), jamais en coupure sèche.
+- **REC ARM maintenu** : **SWELL**, la voix s'ouvre lentement (niveau et brillance), puis redescend au relâchement.
+- **SOLO maintenu + MUTE** : solo, en fondu aussi.
+
+**MOVE** (31/12/2026) : chaque voix a son propre mouvement, qui agit sur une chose à la fois.
+
+| MOVES | Effet |
+|---|---|
+| **COLOR** | Le filtre s'ouvre et se ferme |
+| **LEVEL** | La voix respire |
+| **PAN** | Elle traverse la pièce |
+| **PITCH** | Du vibrato à la quinte, selon DEPTH |
+| **BODY** | Le timbre propre à la source |
+| **FOLD** | L'onde se replie sur elle-même : cuivre, puis verre |
+| **VOWEL** | Une bouche qui va de « ou » à « i » |
+
+FOLD et VOWEL gardent le niveau de la voix. Les six voix partent décalées. **SYNC** (à l'écran, enregistré dans la scène) cale les tours sur le tempo, du quart de beat à 64 beats. Un point de lumière montre le mouvement sur DEPTH, et sur COLOR ou BODY quand c'est eux qui bougent ; le hublot le montre aussi.
+
+### 4.3 Console : tranches 7 et 8 (effets)
+
+Elles gardent les mêmes fonctions sur les six pages.
+
+| Contrôle | 7 — ECHO | 8 — SPACE |
+|---|---|---|
+| Potard haut | Temps | Durée |
+| Potard milieu | Réinjection | Shimmer (octave dans la reverb) |
+| Potard bas | Tonalité | Tonalité |
+| Fader | Retour | Retour |
+| MUTE | **HOLD** : la boucle tourne sans fin | **FREEZE** : la reverb se fige |
+| REC ARM maintenu | **×2** : une octave plus haut | **BLOOM** : toutes les voix partent à fond dans la reverb |
+
+### 4.4 Navigation et sécurité
+
+- **BANK RIGHT** : page suivante (PLAY → TUNE → SOUND → MOVE → KIT → PATTERN). **BANK LEFT** : retour à PLAY.
+- **BANK LEFT + BANK RIGHT** : **PANIC**, fondu court vers le silence, effets vidés, voix en MUTE. À l'écran : le bouton Silence.
+- **LED** : MUTE allumée = voix qu'on n'entend pas ; REC ARM allumée = geste en cours ; BANK gauche, droite ou les deux = page PLAY, TUNE ou SOUND ; l'une puis l'autre = MOVE ; aucune = KIT ; les deux qui clignotent = PATTERN.
+- **Rattrapage des potards** : après un changement de page, un potard n'agit qu'une fois revenu à la valeur en cours. Aucun saut de son.
+- **Fader master** : niveau général, suivi d'un limiteur de sécurité toujours actif.
+
+### 4.5 Harmonie
+
+- **Fondamentale (ROOT)** : une des douze notes, choisie sur le petit clavier à l'écran, au clavier de l'ordinateur (touches A W S E D F T G Y H U J d'un clavier QWERTY, au même endroit sur un AZERTY) ou sur n'importe quel clavier MIDI. Le registre se règle avec OCTAVE.
+- **GLIDE** : changer de fondamentale fait glisser toutes les voix, de 0 à 60 s.
+- **Intervalles** (potard cranté) :
+
+| Intervalle | Rapport juste |
+|---|---|
+| Unisson | 1/1 |
+| Seconde majeure | 9/8 |
+| Tierce mineure | 6/5 |
+| Tierce majeure | 5/4 |
+| Quarte | 4/3 |
+| Quinte | 3/2 |
+| Sixte majeure | 5/3 |
+| Septième harmonique | 7/4 |
+
+- **TUNING** : JUST (par défaut) ou EQUAL, pour jouer avec d'autres instruments. En EQUAL, la septième devient mineure tempérée.
+- **BEAT en hertz** : le battement garde la même vitesse dans le grave et dans l'aigu.
+
+### 4.6 Mouvement
+
+- **MOTION** dose par voix une dérive lente de la brillance, du corps, de la résonance, du niveau et du panoramique. Un attracteur de Lorenz par voix la conduit : il reste dans une humeur, puis bascule sans prévenir.
+- **CROSS** (écran) : chaque voix module le timbre de la suivante à vitesse audio, dans l'esprit de la Lyra-8.
+- Les dérives des voix sont indépendantes et ne se répètent pas de façon audible.
+- **DRIFT** (écran) : vitesse générale, de quelques secondes à plusieurs minutes par cycle.
+- **FADE** (écran) : durée des fondus de MUTE et SOLO, de 0,1 à 30 s, 4 s par défaut.
+
+### 4.7 Rythmique : les pages KIT et PATTERN
+
+**KIT** (cinquième page, ex-BEAT) dit comment ça sonne, **PATTERN** dit quand ça frappe (décision du 31/12/2026 : les deux pages faisaient doublon). Page KIT : Les drones continuent pendant qu'on y joue ; les tranches 7 et 8 gardent leurs effets.
+
+| Tranche | Potard haut | Potard milieu | Potard bas | Fader |
+|---|---|---|---|---|
+| 1. **SUB** | **DIVIDE** : ÷1 à ÷6 | **TONE** : harmoniques | **DECAY** : longueur des notes frappées | Niveau |
+| 2. **KICK** | **TUNE** : ±12 demi-tons | **PUNCH** : cœur (deux battements, sauf sur chaque temps ou à moins de 0,9 s) → club | **DECAY** | Niveau |
+| 3. **TOM** | **TUNE** : ±12 demi-tons | **TONE** : peau rituelle → bois sur le cercle | **DECAY** | Niveau |
+| 4. **METAL** | **TUNE** : ±12 demi-tons | **TONE** : gong → tôle → cloche | **DECAY** | Niveau |
+| 5. **NOISE** | **TUNE** : ±12 demi-tons | **TONE** : grave → aigu | **DECAY** : tic → vapeur | Niveau |
+| 6. **PULSE** | **EVERY** | **SHAPE** : gonflement → impact | **DUCK** : creux des drones et du sub à chaque kick | Profondeur du découpage des drones |
+
+- **EVERY** (PULSE sur KIT ; au bout de chaque rangée sur PATTERN, où GRID suit les cases) : de 8 beats à la double croche, plus **OFFBEAT** (entre les temps) et **BACKBEAT** (temps 2 et 4). Toutes les divisions viennent d'une même horloge : des valeurs différentes se décalent puis se retrouvent, sans séquenceur à pas.
+- **Couches** : chaque percussion réunit un corps accordé, une attaque et un bruit propre, puis passe par une petite pièce (premières réflexions, courte queue) et une saturation de bus.
+- **Accord** : sub, kick, tom et metal suivent la fondamentale. Le sub divise la note située deux octaves au-dessus ; ÷3, ÷5 et ÷6 donnent d'autres notes qu'elle.
+- **MUTE** : plus de nouvelle frappe, la résonance finit. **SOLO** : entre les cinq sons.
+- **REC ARM** : **HIT**, frappe à la main, même en MUTE. Sur PULSE : **DOUBLE**, deux fois plus vite tant qu'on tient.
+- **TEMPO** : 30 à 180 BPM, avec tap tempo (bouton ou touche B).
+- **CHANCE** : saute des frappes de tom, metal et noise, et varie leur force. Le sub et le kick tiennent toujours le temps. À 0 par défaut.
+- **DRIVE** : saturation de tout le mélange, à côté de DRIFT et FADE.
+- **Par défaut** : ambiance rituelle à 56 BPM, faders à zéro.
+- **Retour au drone** (décision du 31/12/2026) : les styles (REGGAE, STEPPA, TECHNO…), la page SKANK, le piano, la guitare, les cuivres et les enregistrements réels sont retirés. Ils éloignaient Bourdon de la drone music. La version complète est gardée dans `archive/`.
+- **Le tempo appartient à qui joue** : seule la première scène lancée après POWER règle le tempo. Ensuite, une scène garde le tempo en cours et y recale l'écho. Seuls TEMPO et TAP le changent.
+- **Percussions** : un seul jeu, entièrement calculé. PUNCH et TONE bas donnent le cœur, la peau et la vapeur ; hauts, un kick, un bois sur le cercle et un charley, calculés à l'allumage avec trois prises par son.
+- **Vu-mètres** : une colonne de lampes à côté de chaque fader (14 lampes de 3 dB, la 13e et la 14e en rouge) et une plus fine pour MASTER. Elle suit la page affichée : voix ou percussions. Sur PULSE, qui ne fait pas de son, elle montre de combien les drones sont repoussés.
+- **Page PATTERN** : une grille de 16 pas sur quatre mesures et six rangées (sub, kick, tom, metal, noise, noise ouvert). Clic : ajouter ou enlever ; glisser vers le haut ou le bas : la force, de 1 à 9. On écrit dans les quatre mesures à la fois ou dans une seule ; une case pâle ne joue que dans certaines mesures. Au bout de chaque rangée, GRID suit les cases ; sinon le son frappe à intervalle régulier. CLEAR vide, ORIGINAL remet la grille d'origine, UNDO annule l'un ou l'autre.
+- **MIDImix sur PATTERN** : MUTE = pas 1 à 8, REC ARM = pas 9 à 16, lampes allumées sur les coups, SOLO tenu + MUTE 1 à 6 choisit la rangée. Potards et faders restent ceux de KIT. Les deux lampes BANK clignotent.
+- **Notes des drones** : huit cases, chacune avec sa note et sa durée, de 1 à 32 beats, ou OFF. Les six drones et le sub y glissent ensemble, en gardant leurs intervalles : l'accord se règle sur TUNE. Les notes sont gardées par rapport à la fondamentale : changer ROOT transpose toute la suite. Les percussions restent sur la fondamentale.
+- **Scènes** : une scène enregistrée par le joueur garde sa grille et ses notes. Chaque scène d'usine apporte sa grille, affichée dès le clic ; un son que la scène fait taire garde sa ligne pendant le fondu. Elle éteint la suite de notes sans l'effacer. UNDO ramène la grille précédente.
+- **Pas prévu** : horloge MIDI externe (décision du 31/12/2026, la MPC est hors du projet).
+
+### 4.8 Écran
+
+- **Un seul écran, miroir de la console**, entièrement jouable à la souris et au clavier.
+- **Hublot central** : un anneau par voix. Ses vagues suivent la note (deux fois plus à l'octave), et ses deux brins glissent l'un sur l'autre à la vitesse réelle du battement. La reverb est la lueur du soleil, l'echo ses ondes.
+- **Repère bleu** sur un potard : position physique d'un contrôle MIDImix qui n'a pas encore rejoint la valeur.
+- **Le hublot est un pavé tactile**, à la souris comme au doigt : vers le haut le son s'ouvre, vers le bas il se ferme ; à droite il part au loin (reverb, echo), à gauche il se rapproche. On lâche : il revient doucement où il était. Un double-clic (ou double tap) garde le son à cet endroit, marqué par un anneau ; on peut alors le faire glisser, et un autre double-clic, ou Échap, le relâche. Rien n'est écrit dans les réglages (`src/app/pad.ts`).
+- **Téléphone et tablette** (sous 1024 px de large, 31/12/2026) : la même façade, repliée en trois vues. **Pad** (hublot, scènes, clavier, six niveaux), **Console** (les tranches, à faire défiler de côté ; grille sur deux lignes de huit pas), **Settings** (glide, drive, tempo...). Debout ou couché. L'écran reste allumé tant que le son tourne, et l'iPhone joue même en mode silencieux. Le son exige une adresse https.
+- À la souris : glisser verticalement, Maj pour plus de finesse, double-clic pour la valeur par défaut. Touches 1 à 6 : MUTE. Maj + 1 à 8 : scènes. R : enregistrement. B : tap tempo.
+
+### 4.9 Démarrage et mémoire
+
+- **POWER** lance le son et la connexion MIDI : le navigateur exige un clic.
+- **Première ouverture** : « Pick a scene to begin ». Choisir une scène allume le son et la joue. Sans scène : faders à zéro, voix déjà accordées (fondamentale, quinte, octaves). Monter n'importe quel fader donne un son juste.
+- **Réglages gardés** dans le navigateur et retrouvés à la visite suivante, avec une entrée en fondu.
+
+### 4.10 Scènes ✅
+
+Huit sessions prêtes à jouer, que l'on peut remplacer par les siennes.
+
+| N° | Scène | Caractère |
+|---|---|---|
+| 1 | Cathedral | Orgue dans une immense nef |
+| 2 | Tanpura | Cordes entretenues sur une quinte |
+| 3 | Ritual | Cœur lent, peaux et gongs |
+| 4 | Deep sea | Sub, souffle et lumière lointaine |
+| 5 | Machine room | Drone techno à 122 BPM |
+| 6 | Solar wind | Souffle et shimmer, sans grave ni rythme |
+| 7 | Iron rain | Cloches et tôles irrégulières |
+| 8 | Night train | Drones découpés en rythme |
+
+- **Lancer** : clic, Maj + chiffre, ou sur la MIDImix **SOLO maintenu + REC ARM**. Tant que SOLO est tenu, REC ARM montre la scène en cours.
+- **MORPH** : durée du passage, de 1 à 180 s, 20 s par défaut ; 3 s si rien ne sonne. Une voix qui change de note ou de source se tait, change, puis revient. Les voix passent chacune leur tour : le son ne se vide jamais.
+- **La main gagne** : un réglage touché pendant le passage reste au joueur.
+- **Hors des scènes** : master, HOLD et FREEZE. Une reverb figée peut relier deux scènes.
+- **SAVE** puis un numéro garde le son en cours ; le nom se modifie. **UNDO** annule pendant 12 s, **RESTORE** rend la scène d'origine.
+- **SHARE** (01/01/2027) : un lien qui contient tout le son, à envoyer. Il porte le nom, les réglages, la grille et les notes, dans la partie de l'adresse que le navigateur n'envoie à aucun serveur (environ 300 caractères). Sur téléphone, la feuille de partage s'ouvre ; ailleurs, le lien est copié. Celui qui l'ouvre voit le nom et **PLAY IT** ; ses scènes et son réglage en cours ne changent pas avant ce clic, et rien ne remplace une scène sans SAVE. Un lien abîmé est refusé (`src/app/share.ts`). Hors du lien : master, HOLD, FREEZE, MORPH et la position du hublot.
+
+### 4.11 Enregistrement ✅
+
+Bouton RECORD ou touche R : tout ce qu'on entend, en WAV 24 bits stéréo, téléchargé à l'arrêt. Environ 1 Go par heure, 4 h au plus. Couper POWER termine l'enregistrement avec son fondu.
+
+## 5. Exigences
+
+| Exigence | Cible | État au 31/12/2026 |
+|---|---|---|
+| CPU | Moins de 15 % d'un cœur | De 8 à 11 % avec six voix sur le Mac de Yoan |
+| Endurance | 60 min sans décrochage | À vérifier en jouant |
+| Propreté | Aucun clic au fader, MUTE, changement de page ou de source | Changement de source et MUTE testés |
+| Niveau | Jamais au-dessus de −1 dBFS | Testé, tout à fond pendant 40 s |
+| HOLD et FREEZE | Tiennent sans perdre de niveau | Testé sur 30 s |
+
+## 6. Architecture
+
+- `src/engine/` : le son. Aucune dépendance au navigateur, donc testable avec Node.
+- `src/app/` : réglages, logique MIDImix, MIDI, audio, hublot.
+- `src/components/`, `src/pages/play.astro` : la façade.
+- `src/pages/index.astro`, `src/app/listen.ts` : la page d'accueil (`/`), en anglais comme l'instrument. Les huit scènes y jouent pour de vrai, avec le même moteur ; le hublot y est un pavé tactile, et la scène choisie s'envoie par lien ; rien n'y est enregistré.
+- `art/` : tout ce qui se voit et n'est pas du CSS. Les pièces de la façade modélisées dans Blender (`parts.py`), la peinture et le cadran (`flat.py`), l'usure et le ruban adhésif (`wear.py`), la mise en place dans `src/assets/` (`pack.py`), puis les photos de l'accueil : `front.mjs` relève la façade de l'app, `studio.py` monte la machine entière et la photographie, `photos.py` recadre.
+- Usure (31/12/2026) : l'objet a vécu. Elle se voit là où passent les doigts, jamais sous une valeur à lire.
+- Façade (31/12/2026) : elle doit se lire comme un vrai objet d'époque. Pas d'effet d'écran : une valeur se lit sur une graduation éclairée, une fenêtre de verre fumé ou une aiguille.
+- `src/assets/` : matières, potards, hublot et décor imprimé, générés avec Nano Banana 3 (Google) le 31/12/2026, puis recadrés et allégés.
+- `tests/` : justesse, niveaux, fondus, effets, gestes de la console.
+
+## 7. Jalons
+
+| Jalon | Contenu | Terminé quand |
+|---|---|---|
+| **W1 — L'instrument** (codé) | 6 voix, 4 sources, effets, MIDImix et LED, écran | Yoan l'a joué avec sa MIDImix et validé le son |
+| **W2 — BEAT** (codé) | Page BEAT, tempo, tap, DRIVE | Yoan l'a joué et validé |
+| **W3 — Scènes et enregistrement** (codé) | 8 scènes, passage lent, WAV | Une improvisation enregistrée de bout en bout par Yoan |
+| **W4 — Site** | Page de présentation, doc, fonctionnement hors ligne, mise en ligne | L'adresse publique marche |
+
+## 8. Points ouverts
+
+1. **Liste des intervalles** : faut-il des couleurs plus tendues, comme la seconde mineure ou le triton ?
+2. **SWELL** : à juger à l'usage face à un envoi momentané dans l'echo, le « throw » de DubStemMix.
+3. **Équilibre des quatre sources** : à régler à l'oreille.

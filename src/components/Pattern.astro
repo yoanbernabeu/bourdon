@@ -1,0 +1,44 @@
+---
+// The Pattern page: a grid of sixteen steps for the drums, then the notes the drones move to.
+import { ROWS } from '../app/drums.ts';
+import { BEATS_LONG, EVERY, ROOTS, SLOTS, b, c } from '../app/params.ts';
+import Rocker from './Rocker.astro';
+const steps = Array.from({ length: 16 }, (_, i) => i), slots = Array.from({ length: SLOTS }, (_, i) => i);
+---
+<div id="editor" class="col-span-8 flex-col justify-between gap-2 px-2 pr-5">
+  <div role="group" aria-label="Drums">
+    <div class="mb-2 flex h-7 items-center gap-2 text-[14px]">
+      <h2 class="mr-auto text-[16px] font-medium">Drums</h2>
+      <span class="text-ash">Bar</span>
+      {[-1, 0, 1, 2, 3].map((n) => <button type="button" class="page-key bar-key" data-bar={n} aria-pressed="false" title={n < 0 ? 'What you write goes into the four bars' : `Write in bar ${n + 1} only`}>{n < 0 ? 'All' : n + 1}</button>)}
+      <button type="button" id="drums-clear" class="scene-text ml-3" title="Empties the bars shown">Clear</button>
+      <button type="button" id="drums-back" class="scene-text w-[54px] text-left" title="Back to the pattern Bourdon comes with" hidden></button>
+    </div>
+    <div class="grid gap-1">
+      {ROWS.map((r, row) => (
+        <div class="lane flex items-center gap-1">
+          <button type="button" class="row-key" data-row-name={row} aria-pressed="false">{r.name}</button>
+          {steps.map((s) => <button type="button" class:list={['cell', s % 4 === 0 && s > 0 && 'ml-2']} data-cell={`${row}-${s}`} aria-pressed="false"></button>)}
+          {r.other
+            ? <span class="ml-2 w-[96px] flex-none"></span>
+            : <select class="pick ml-2 w-[96px] flex-none" data-choice={b(r.strip, 'every')} aria-label={`When ${r.name} strikes`} title="Grid: the squares. Otherwise it strikes at this pace, and the squares wait.">{[...(r.strip === 0 ? ['Held'] : []), ...EVERY.map(([, name]) => name)].map((name, n) => ({ name, n })).reverse().map(({ name, n }) => <option value={n}>{name}</option>)}</select>}
+        </div>
+      ))}
+    </div>
+  </div>
+  <div class="border-t border-black pt-2 shadow-[inset_0_1px_0_#fff6e01c]" role="group" aria-label="Notes of the drones">
+    <div class="mb-2 flex items-center gap-4 text-[14px]">
+      <h2 class="text-[16px] font-medium">Notes of the drones</h2>
+      <Rocker id="prog" label="Play" tint="sun" title="The drones and the sub move to these notes in turn. The drums stay on the root." />
+      <p id="notes-total" class="ml-auto text-ash"></p>
+    </div>
+    <div class="slots grid grid-cols-8 gap-2">
+      {slots.map((i) => (
+        <div class="slot" data-slot={i} role="group" aria-label={`Note ${i + 1}`}>
+          <select class="pick" data-choice={c(i, 'note')} aria-label="Note">{ROOTS.map((n, x) => <option value={x}>{n}</option>)}</select>
+          <select class="pick" data-choice={c(i, 'beats')} aria-label="Length">{BEATS_LONG.map((x, n) => <option value={n}>{x === 0 ? 'Off' : x === 1 ? '1 beat' : `${x} beats`}</option>)}</select>
+        </div>
+      ))}
+    </div>
+  </div>
+</div>

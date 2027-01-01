@@ -1,0 +1,7 @@
+---
+// `hold`: acts while pressed, like REC ARM on the MIDImix.
+// Without `id`, the strip's own button: what it does follows the page.
+interface Props { id?: string; strip?: number; button?: 'mute' | 'solo' | 'rec'; label: string; tint: 'lacquer' | 'sun' | 'sky'; hold?: boolean; title?: string }
+const { id, strip, button, label, tint, hold = false, title } = Astro.props;
+---
+<button type="button" class:list={['rocker', `rocker-${tint}`]} data-toggle={hold ? undefined : id} data-hold={hold ? id : undefined} data-strip={strip} data-button={button} aria-pressed="false" title={title}><i></i><span>{label}</span></button>

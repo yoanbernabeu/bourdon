@@ -1,0 +1,461 @@
+import { LANES, type DrumLines } from '../engine/patterns.ts';
+import type { Meters } from '../engine/settings.ts';
+import { MOVES, VOICES } from '../engine/settings.ts';
+import { Audio } from './audio.ts';
+import { Drums } from './drums.ts';
+import { Editor } from './editor.ts';
+import { Needle, deflect, fall, heights } from './ladder.ts';
+import { Midi } from './midi.ts';
+import { BEATS, Store, b, params, upgrade, v } from './params.ts';
+import { Coach, Hand, pad } from './pad.ts';
+import { porthole } from './porthole.ts';
+import { Morph, Scenes, atTempo, capture, type Scene } from './scenes.ts';
+import { decode, encode } from './share.ts';
+import { KIT, MOVE, PATTERN, Surface, buttonTarget, faderTarget, knobTarget, soloTarget } from './surface.ts';
+
+const SAVED = 'bourdon.settings', SCENES = 'bourdon.scenes', DRUMS = 'bourdon.drums';
+const PAGE_HINTS = [
+  'Brightness, wandering and reverb of each voice.',
+  'Interval above the root, beating, octave.',
+  'Source of each voice, its body, its echo.',
+  'What moves in each voice, how fast, how much.',
+  'Sound of the sub, the drums and the pulse.',
+  'When drums strike, and where drones go.',
+];
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)];
+
+const read = (key: string) => { try { return JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, unknown>; } catch { return {}; } };
+const keep = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };   // storage can be full or blocked
+const saved = read(SAVED);
+const store = new Store(upgrade(saved, saved.edition)), scenes = new Scenes(read(SCENES)), morph = new Morph(store);
+store.drums = new Drums(read(DRUMS), saved.groove);
+const audio = new Audio();
+const hand = new Hand();
+let settings = store.settings();
+const send = () => audio.set(hand.lean(settings));
+let meters: Meters = { voices: Array(VOICES).fill(0), moves: Array(VOICES).fill(0), echo: 0, space: 0, peak: 0, beats: [0, 0, 0, 0, 0], pulse: 0, beat: 0.5, position: 0, note: -1 };
+let power = false, problem = '';
+let started = false;   // a rhythm has been heard, or the player has set the tempo, since Power: from then on only the knob and Tap change it
+
+function silence() {
+  morph.cancel();
+  audio.panic();
+  for (let i = 0; i < VOICES; i++) store.set(v(i, 'mute'), 1);
+  for (let i = 0; i < 5; i++) store.set(b(i, 'mute'), 1);
+  store.set('echo.hold', 0); store.set('space.freeze', 0);
+}
+const surface = new Surface(store, silence, () => refresh(), (i) => pickScene(i));
+surface.scene = scenes.current;
+const editor = new Editor(store, () => refresh());
+surface.grid = editor;
+const midi = new Midi({
+  console: (data) => surface.message(data),
+  note: (n) => store.set('root', (n % 12) / 11),
+  lamps: () => surface.lamps(),
+  connection(state) {
+    if (state !== 'connected') surface.forget();
+    const text = {
+      connected: 'MIDImix connected',
+      absent: 'Plug in a MIDImix, or play with the mouse',
+      refused: 'MIDI is blocked: allow it in the site settings.',
+      unsupported: 'This browser has no MIDI. Open Bourdon in Chrome or Edge to use the MIDImix.',
+    }[state];
+    for (const el of all('[data-midi]')) el.textContent = text;
+  },
+});
+
+// ---- From the values to the sound, the storage and the screen --------------------------------------------------
+
+let incoming: DrumLines | null = null;   // the grid of the scene that is coming in
+let sending = false, saving = 0;
+store.subscribe((id) => {
+  if (id === 'drums') incoming = null;   // the player writes: theirs from now on
+  if (!sending) {
+    sending = true;   // one message for all the changes of one event; works in a hidden tab too
+    queueMicrotask(() => { sending = false; started ||= power && store.inTime(); midi.refresh(); settings = store.settings(); send(); });
+  }
+  clearTimeout(saving);
+  saving = window.setTimeout(() => { keep(SAVED, { edition: 4, ...store.saved() }); keep(DRUMS, { lines: store.drums.own }); }, 400);
+  requestDraw();
+});
+
+const controls = all('[data-control]').map((el) => ({
+  el, knob: el.dataset.control === 'knob',
+  slider: el.matches('[role=slider]') ? el : el.querySelector<HTMLElement>('[role=slider]')!,
+  label: el.querySelector('[data-label]'), value: el.querySelector('[data-value]'),
+  strip: el.dataset.strip === undefined ? -1 : Number(el.dataset.strip), row: Number(el.dataset.row ?? 0),
+}));
+type Control = (typeof controls)[number];
+const target = (c: Control) => c.el.dataset.id ?? (c.row === 3 ? faderTarget(surface.page, c.strip) : knobTarget(surface.page, c.strip, c.row));
+/** What a rocker drives; null when the page gives it nothing to do. */
+const rocker = (el: HTMLElement) => {
+  const strip = Number(el.dataset.strip), { button } = el.dataset;
+  return el.dataset.toggle ?? el.dataset.hold ?? (button === 'solo' ? soloTarget(surface.page, strip) : buttonTarget(surface.page, strip, button === 'rec'));
+};
+const voiceName = (s: number) => (surface.page >= KIT ? BEATS[s]! : `Voice ${s + 1}`);
+const stripName = (s: number) => (s < 0 || s > 7 ? '' : s === 6 ? 'Echo ' : s === 7 ? 'Space ' : `${voiceName(s)} `);
+
+function draw() {
+  for (const c of controls) {
+    const id = target(c), p = params.get(id)!, x = store.get(id), text = store.text(id);
+    const shown = p.steps ? Math.round(x * (p.steps - 1)) / (p.steps - 1) : x;
+    c.slider.style.setProperty('--v', String(shown));
+    c.slider.setAttribute('aria-valuenow', String(Math.round(x * 100)));
+    c.slider.setAttribute('aria-valuetext', text);
+    c.slider.setAttribute('aria-label', stripName(c.strip) + p.label.toLowerCase());
+    // An arc says how much: a list of choices has none, and a voice that does not move steps back.
+    c.slider.toggleAttribute('data-choice', Boolean(p.steps));
+    c.el.toggleAttribute('data-idle', surface.page === MOVE && c.row < 2 && c.strip >= 0 && c.strip < VOICES && store.plain(`v${c.strip + 1}.depth`) < 0.01);
+    if (c.label) c.label.textContent = p.label;
+    if (c.value) c.value.textContent = text;
+    const waits = c.strip < 0 ? null : surface.waiting(c.strip, c.row);
+    c.slider.toggleAttribute('data-waits', waits !== null);
+    if (waits !== null) c.slider.style.setProperty('--w', String(waits));
+  }
+  for (const el of all('.rocker[data-toggle],.rocker[data-hold],.rocker[data-button]')) {
+    const id = rocker(el);
+    el.style.visibility = id ? '' : 'hidden';
+    if (!id) continue;
+    el.setAttribute('aria-pressed', String(store.on(id)));
+    if (el.dataset.button !== 'rec') continue;
+    const [name, title] = surface.page < KIT ? ['Swell', 'Hold: the voice slowly opens'] : el.dataset.strip === '5' ? ['Double', 'Hold: twice as fast'] : ['Hit', 'Strikes at once, even muted'];
+    el.querySelector('span')!.textContent = name!; el.title = title!;
+  }
+  for (const n of all('[data-strip-name]')) n.textContent = voiceName(Number(n.dataset.stripName));
+  for (const b of all('[data-root]')) b.setAttribute('aria-pressed', String(Number(b.dataset.root) === store.plain('root')));
+  for (const b of all('[data-page]')) b.setAttribute('aria-pressed', String(Number(b.dataset.page) === surface.page));
+  for (const n of all('[data-note]')) n.textContent = surface.page < KIT ? store.note(Number(n.dataset.note)) : surface.page >= KIT && n.dataset.note === '0' ? store.subNote() : '';
+  $('page-hint').textContent = (offered && 'Someone sent you this scene. Save it to keep it.') || (pointed >= 0 && scenes.get(pointed).about) || PAGE_HINTS[surface.page]!;
+  for (const el of all('[data-scene]')) {
+    const i = Number(el.dataset.scene), s = scenes.get(i);
+    el.setAttribute('aria-pressed', String(i === scenes.current && !asking));
+    el.setAttribute('aria-label', `Scene ${i + 1}, ${s.name}`);
+    el.toggleAttribute('data-own', scenes.slots[i] !== null);
+    el.style.setProperty('--p', String(morph.running ? progress : 1));
+    el.parentElement!.classList.toggle('scenes-ask', asking);
+  }
+  const name = $<HTMLInputElement>('scene-name');
+  name.hidden = asking; $('scene-ask').hidden = !asking;
+  name.disabled = !scenes.now || Boolean(offered);
+  if (document.activeElement !== name) {
+    name.value = (pointed >= 0 ? scenes.get(pointed) : offered ?? scenes.now)?.name ?? 'Pick a scene';
+  }
+  $('scene-save').textContent = asking ? 'Cancel' : 'Save';
+  $('scene-play').hidden = !offered; $('scene-save').hidden = Boolean(offered); $('scene-share').hidden = Boolean(offered) || asking;
+  $('scene-share').textContent = shared || 'Share';
+  const back = offered ? '' : undo ? 'Undo' : scenes.slots[scenes.current] ? 'Restore' : '';
+  $('scene-back').hidden = !back || asking; $('scene-back').textContent = back;
+  $('scene-back').title = undo ? 'Bring back the scene as it was' : 'Bring back the original scene of this number';
+  $('record').setAttribute('aria-pressed', String(recording));
+  $('console').toggleAttribute('data-editing', surface.page === PATTERN);
+  if (surface.page === PATTERN) editor.draw();
+  $('power').setAttribute('aria-pressed', String(power));
+  document.body.toggleAttribute('data-on', power); document.body.toggleAttribute('data-new', !power && !scenes.now && !offered);
+  $('hint').textContent = problem || (offered ? `${touch.matches ? 'Tap' : 'Click'} to hear it` : '') || hint() || (power ? coach.text : '');
+  for (const b of all('[data-view-key]')) b.setAttribute('aria-pressed', String(b.dataset.viewKey === document.body.dataset.view));
+}
+// On a small screen the front folds into three views. The porthole is a pad on every screen.
+const small = matchMedia('(max-width: 1023px)');
+const touch = matchMedia('(pointer: coarse)');
+const FELT = 'bourdon.pad';
+const coach = new Coach(touch, Number(read(FELT).felt) || 0, () => requestDraw());
+function padChanged() { const { felt } = coach; coach.see(hand.held, power && !offered); if (coach.felt !== felt) keep(FELT, { felt: coach.felt }); }
+/** What stops the sound from being heard, in words. */
+function hint() {
+  if (!power) return 'Pick a scene to begin';
+  if (morph.running) return '';
+  const rhythm = [0, 1, 2, 3, 4].some((i) => store.beatHeard(i) && store.get(b(i, 'level')) > 0.02);
+  const quiet = !rhythm && !Array.from({ length: VOICES }, (_, i) => store.heard(i) && (store.get(v(i, 'level')) > 0.02 || store.on(v(i, 'swell')))).some(Boolean);
+  if (!quiet) return '';
+  const muted = Array.from({ length: VOICES }, (_, i) => store.get(v(i, 'level')) > 0.02).some(Boolean);
+  return muted ? 'Unmute a voice, or pick a scene' : 'Raise a fader, or pick a scene';
+}
+let drawing = false;
+function refresh() { midi.refresh(); requestDraw(); }
+function requestDraw() {
+  if (drawing) return;
+  drawing = true;
+  requestAnimationFrame(() => { drawing = false; draw(); });
+}
+
+// ---- Mouse, touch and keyboard ----------------------------------------------------------------------------------
+
+for (const c of controls) {
+  const { slider } = c;
+  const nudge = (d: number) => {
+    const id = target(c), steps = params.get(id)!.steps;
+    if (steps) store.set(id, (store.plain(id) + Math.sign(d)) / (steps - 1));
+    else store.set(id, store.get(id) + d);
+  };
+  let from = 0, start = 0, id = '', tapped = 0;
+  slider.addEventListener('pointerdown', (e) => {
+    if (e.button) return;
+    slider.setPointerCapture(e.pointerId);
+    id = target(c); from = e.clientY;
+    if (e.pointerType === 'touch') { if (e.timeStamp - tapped < 300) store.reset(id); tapped = e.timeStamp; }   // two taps, as a double click
+    start = store.get(id);
+  });
+  slider.addEventListener('pointermove', (e) => {
+    if (!slider.hasPointerCapture(e.pointerId)) return;
+    const travel = c.knob ? 170 : slider.clientHeight - 34;
+    if (Math.abs(from - e.clientY) > 6) tapped = 0;
+    store.set(id, start + (from - e.clientY) / (travel * (e.shiftKey ? 5 : 1)));
+  });
+  slider.addEventListener('dblclick', () => store.reset(target(c)));
+  let turned = 0;
+  slider.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (!params.get(target(c))!.steps) return nudge(-e.deltaY / 1500);
+    turned += e.deltaY;
+    if (Math.abs(turned) > 40) { nudge(-turned); turned = 0; }
+  }, { passive: false });
+  slider.addEventListener('keydown', (e) => {
+    const d = { ArrowUp: 0.02, ArrowRight: 0.02, ArrowDown: -0.02, ArrowLeft: -0.02, PageUp: 0.1, PageDown: -0.1 }[e.key];
+    if (d) nudge(d);
+    else if (e.key === 'Home') store.set(target(c), 0);
+    else if (e.key === 'End') store.set(target(c), 1);
+    else return;
+    e.preventDefault();
+  });
+}
+for (const b of all('[data-toggle]')) b.addEventListener('click', () => store.toggle(b.dataset.toggle!));
+for (const el of all('[data-button=mute],[data-button=solo]')) el.addEventListener('click', () => { const id = rocker(el); if (id) store.toggle(id); });
+for (const el of all('[data-hold],[data-button=rec]')) {
+  let id: string | null = null;   // released where it was pressed, even if the page has changed
+  const press = (down: boolean) => { if (down) id = rocker(el); if (id) store.set(id, down ? 1 : 0); };
+  el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); press(true); });
+  for (const end of ['pointerup', 'pointercancel', 'blur']) el.addEventListener(end, () => press(false));
+  el.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); press(true); } });
+  el.addEventListener('keyup', () => press(false));
+}
+for (const b of all('[data-root]')) b.addEventListener('click', () => store.set('root', Number(b.dataset.root) / 11));
+for (const b of all('[data-page]')) b.addEventListener('click', () => surface.setPage(Number(b.dataset.page)));
+$('panic').addEventListener('click', silence);
+
+/** A phone would go to sleep in the middle of a drone. */
+let awake: WakeLockSentinel | null = null;
+async function stayAwake() {
+  if (!power) { void awake?.release(); awake = null; return; }
+  if (document.hidden || !matchMedia('(pointer: coarse)').matches || (awake && !awake.released)) return;
+  try { awake = await navigator.wakeLock.request('screen'); if (!power) void stayAwake(); } catch { /* refused, or low battery */ }
+}
+document.addEventListener('visibilitychange', () => { if (power && !document.hidden) { audio.wake(); void stayAwake(); } });
+async function setPower(on: boolean) {
+  power = on; problem = ''; started = on && store.inTime();
+  refresh(); void stayAwake();
+  if (!power) {
+    if (recording) setTimeout(endRecording, 650);   // with the fade
+    return audio.stop();
+  }
+  void midi.open();
+  try { await audio.start(store.settings()); }
+  catch (error) { console.error(error); power = false; problem = isSecureContext ? 'The sound could not start. Reload the page.' : 'Sound needs an https address'; refresh(); }
+}
+$('power').addEventListener('click', () => { if (offered && !power) playOffer(); else void setPower(!power); });
+
+// ---- Scenes -----------------------------------------------------------------------------------------------------
+
+let pointed = -1;   // the scene under the mouse, or focused: its name and description show before it is launched
+let asking = false, progress = 1, crossing = 0, undoTimer = 0;
+let undo: { slot: number; scene: Scene | null } | null = null;
+const keepScenes = () => { if (!keep(SCENES, { edition: 4, slots: scenes.slots, current: scenes.current, guest: scenes.guest })) problem = 'The browser refuses to store scenes'; };
+
+let offered: Scene | null = null;   // came by a link, waits to be played
+let shared = '', sharedTimer = 0;     // what the Share button answers
+
+/** Goes to a scene over MORPH seconds, or in 3 when there is only silence to leave. */
+function launch(slot: number, scene = scenes.get(slot)) {
+  const silent = !power || hint() !== '', steady = power && started;
+  if (!power) void setPower(true);
+  scenes.current = surface.scene = slot; scenes.guest = slot < 0 ? scene : null;
+  progress = 0;
+  const { values, drums } = scene;
+  /** The grid follows at once. A sound that the scene fades out keeps its line until it is gone. */
+  const bring = (done: boolean) => {
+    if (!incoming) return;
+    const next = incoming, now = store.drums.lines, fades = (i: number) => !done && !values[b(i, 'level')] && store.get(b(i, 'level')) > 0;
+    store.drums.use(Object.fromEntries(LANES.map((lane, i) => [lane, fades(i) ? now[lane] : next[lane]])) as DrumLines, done);
+    store.touch();
+    incoming = done ? null : next;
+  };
+  incoming = drums ?? null;
+  bring(silent);
+  morph.start(steady ? atTempo(values, store.plain('tempo'), true) : values, silent ? 3 : store.plain('morph'), performance.now() / 1000, silent);
+  clearInterval(crossing);
+  crossing = window.setInterval(() => {
+    if (morph.running) progress = morph.tick(performance.now() / 1000);
+    if (!morph.running) { clearInterval(crossing); if (progress >= 1) bring(true); incoming = null; }
+    requestDraw();
+  }, 50);
+  refresh();
+}
+function pickScene(slot: number) {
+  problem = ''; pointed = -1; dismiss();
+  if (asking) { asking = false; replace(slot, { name: scenes.guest?.name ?? scenes.slots[slot]?.name ?? `Scene ${slot + 1}`, about: '', values: capture(store), drums: structuredClone(store.drums.lines) }); scenes.current = surface.scene = slot; scenes.guest = null; }
+  else { undo = null; launch(slot); }
+  keepScenes(); refresh();
+}
+/** Changes a slot; the former content can be brought back for a while. */
+function replace(slot: number, scene: Scene | null) {
+  undo = { slot, scene: scenes.slots[slot]! };
+  scenes.slots[slot] = scene;
+  clearTimeout(undoTimer);
+  undoTimer = window.setTimeout(() => { undo = null; requestDraw(); }, 12000);
+}
+for (const el of all('[data-scene]')) {
+  el.addEventListener('click', () => pickScene(Number(el.dataset.scene)));
+  for (const kind of ['pointerenter', 'focus']) el.addEventListener(kind, () => { pointed = Number(el.dataset.scene); requestDraw(); });
+  for (const kind of ['pointerleave', 'blur']) el.addEventListener(kind, () => { pointed = -1; requestDraw(); });
+}
+$('scene-save').addEventListener('click', () => { asking = !asking; morph.cancel(); requestDraw(); });
+$('scene-back').addEventListener('click', () => {
+  if (undo) { scenes.slots[undo.slot] = undo.scene; undo = null; }
+  else { replace(scenes.current, null); launch(scenes.current); }
+  keepScenes(); requestDraw();
+});
+$('scene-name').addEventListener('change', () => {
+  const name = $<HTMLInputElement>('scene-name').value.trim(), i = scenes.current;
+  if (name && scenes.guest && i < 0) { scenes.guest = { ...scenes.guest, name }; keepScenes(); }
+  if (name && i >= 0 && name !== scenes.get(i).name) { scenes.slots[i] = { ...scenes.get(i), about: '', name }; keepScenes(); }
+  requestDraw();
+});
+$('scene-name').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === 'Escape') $('scene-name').blur(); });
+
+// ---- Scenes by link ---------------------------------------------------------------------------------------------
+
+const MARK = '#s=';
+/** Takes the scene out of the address, so that a reload does not offer it again. */
+function dismiss() { offered = null; if (location.hash.startsWith(MARK)) history.replaceState(null, '', location.pathname + location.search); }
+function receive() {
+  if (!location.hash.startsWith(MARK)) return;
+  offered = decode(location.hash.slice(MARK.length)); asking = false; pointed = -1; problem = '';
+  if (!offered) { dismiss(); problem = 'This link is damaged'; }
+  else document.body.dataset.view = 'pad';
+  requestDraw();
+}
+function playOffer() {
+  if (!offered) return;
+  const scene = offered;
+  problem = ''; undo = null; dismiss();
+  launch(-1, scene); keepScenes(); refresh();
+}
+function answer(text: string) { shared = text; clearTimeout(sharedTimer); sharedTimer = window.setTimeout(() => { shared = ''; requestDraw(); }, 2500); requestDraw(); }
+/** The sound as it is now; during a crossing, the scene it goes to. */
+async function share() {
+  const { now } = scenes, going = morph.running && now ? now : null;
+  const url = location.origin + location.pathname + MARK + encode({ name: now?.name ?? 'Untitled', about: '', values: { ...capture(store), ...going?.values }, drums: going?.drums ?? store.drums.lines });
+  if (touch.matches && navigator.share) {
+    try { return await navigator.share({ title: `${now?.name ?? 'A drone'}, on Bourdon`, url }); }
+    catch (error) { if ((error as Error).name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(url); answer('Copied'); }
+  catch { prompt('Copy this link', url); }
+}
+$('scene-share').addEventListener('click', () => void share());
+$('scene-play').addEventListener('click', playOffer);
+$('pad').addEventListener('click', playOffer);
+addEventListener('hashchange', receive);
+
+setInterval(() => { if (surface.page === PATTERN || surface.page === MOVE) { surface.blink = !surface.blink; midi.refresh(); } else surface.blink = true; }, 400);
+
+// ---- Recording --------------------------------------------------------------------------------------------------
+
+let recording = false;
+async function endRecording() {
+  if (!recording) return;
+  recording = false; requestDraw();
+  const file = await audio.finish();
+  if (!file) return;
+  const d = new Date(), two = (n: number) => String(n).padStart(2, '0'), a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = `Bourdon ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}h${two(d.getMinutes())}m${two(d.getSeconds())}.wav`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+async function toggleRecording() {
+  if (recording) return endRecording();
+  if (!power) await setPower(true);
+  if (!power) return;
+  audio.record(); recording = true; requestDraw();
+}
+$('record').addEventListener('click', () => void toggleRecording());
+audio.onTapeEnd = () => void endRecording();
+addEventListener('beforeunload', (e) => { if (recording) e.preventDefault(); });
+
+let taps: number[] = [];
+function tap() {
+  const now = performance.now();
+  if (now - (taps.at(-1) ?? 0) > 2200) taps = [];
+  taps = [...taps, now].slice(-5);
+  if (taps.length > 1) store.set('tempo', ((60000 * (taps.length - 1)) / (now - taps[0]!) - 30) / 150);
+}
+$('tap').addEventListener('pointerdown', tap);
+$('tap').addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) tap(); });
+
+// By place on the keyboard, so that they work on AZERTY too.
+const PIANO = ['KeyA', 'KeyW', 'KeyS', 'KeyE', 'KeyD', 'KeyF', 'KeyT', 'KeyG', 'KeyY', 'KeyH', 'KeyU', 'KeyJ'];
+addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+  if (e.target instanceof HTMLInputElement) return;
+  const root = PIANO.indexOf(e.code), digit = /^Digit([1-8])$/.exec(e.code), n = digit ? Number(digit[1]) - 1 : -1;
+  if (root >= 0) store.set('root', root / 11);
+  else if (n >= 0 && e.shiftKey) pickScene(n);
+  else if (n >= 0 && n < VOICES) store.toggle(buttonTarget(surface.page, n, false));
+  else if (e.code === 'KeyB') tap();
+  else if (e.code === 'KeyR') void toggleRecording();
+  else if (e.key === 'Escape' && asking) { asking = false; requestDraw(); }
+  else if (e.key === 'Escape' && hand.held) porthold.free();
+});
+
+const ladders = all('[data-meter]').map((el) => ({ el, strip: Number(el.dataset.meter), drone: Boolean(el.closest('#levels')), lamps: Number(el.dataset.lamps), shown: 0, lit: 0 }));
+const needle = new Needle();
+let climbing = false, last = 0, glow = 0, glowing = 0;
+/** A point of light on the rim of the knob that a voice is moving by itself; on the Move page, on Depth. */
+const rims = controls.filter((x) => x.knob && x.strip >= 0 && x.strip < VOICES);
+function showMoves() {
+  for (const { slider, strip, row } of rims) {
+    const { moves, depth, color, body } = settings.voices[strip]!, m = meters.moves[strip]!, { page } = surface;
+    const at = !power || depth < 0.01 ? null : page === MOVE && row === 2 ? depth * (0.5 + 0.5 * m) : page === 0 && row === 0 && MOVES[moves] === 'Color' ? color + 0.45 * depth * m : page === 2 && row === 1 && MOVES[moves] === 'Body' ? body + 0.5 * depth * m : null;
+    slider.toggleAttribute('data-moves', at !== null);
+    if (at !== null) slider.style.setProperty('--m', Math.min(1, Math.max(0, at)).toFixed(3));
+  }
+}
+function climb(time: number) {
+  const now = heights(meters, surface.page), drones = heights(meters, 0), dt = Math.min(0.1, (time - last) / 1000);
+  last = time;
+  for (const x of ladders) {
+    x.shown = fall(x.shown, power ? (x.drone ? drones : now)[x.strip]! : 0, dt);
+    const lit = Math.round(x.shown * x.lamps);
+    if (lit !== x.lit) { x.lit = lit; x.el.style.setProperty('--m', String(lit / x.lamps)); }
+  }
+  $('needle').style.setProperty('--a', needle.to(deflect(power ? meters.peak : 0), dt).toFixed(2));
+  showMoves();
+  const light = power ? Math.min(1, 1.6 * Math.max(0, ...meters.voices, meters.space) ** 0.6) : 0;
+  glow += (light - glow) * Math.min(1, 3 * dt);
+  if (Math.abs(glow - glowing) > 0.015) { glowing = glow; $('aura').style.opacity = glow.toFixed(2); }
+  editor.tick(meters, power);
+  climbing = power || glow > 0.015 || needle.at > -45.8 || ladders.some((x) => x.shown > 0);
+  if (climbing) requestAnimationFrame(climb);
+}
+
+const porthold = pad($('pad'), $('finger'), hand, send, padChanged);
+for (const k of all('[data-view-key]')) k.addEventListener('click', () => { document.body.dataset.view = k.dataset.viewKey; requestDraw(); });
+small.addEventListener('change', requestDraw);
+
+editor.onStep = () => { if (surface.page === PATTERN) midi.refresh(); };
+
+let limit = 0;
+audio.onMeters = (m) => {
+  meters = m;
+  if (!climbing && power) { climbing = true; last = performance.now(); requestAnimationFrame(climb); }
+  if (m.peak > 0.885) limit = performance.now();
+  const t = audio.recorded;
+  $('record-text').textContent = recording && t !== null ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : 'Record';
+  $('beat').toggleAttribute('data-lit', power && m.beat < 0.18);
+  $('peak').toggleAttribute('data-lit', performance.now() - limit < 200);
+};
+porthole($<HTMLCanvasElement>('view'), () => settings, () => meters, () => power);
+for (const el of all('[data-midi]')) el.textContent = 'Switch on to connect the MIDImix';
+receive();
+draw();

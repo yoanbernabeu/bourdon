@@ -1,0 +1,12 @@
+---
+// A small knob with its name and value on one line, for the wooden bar.
+interface Props { id: string; narrow?: boolean }
+const { id, narrow = false } = Astro.props;
+---
+<div class="flex items-center gap-2 text-[15px] whitespace-nowrap text-shadow-md" data-control="knob" data-id={id}>
+  <span data-label></span>
+  <div class="knob dial" style="--size:32px;margin:0" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-orientation="vertical">
+    <span class="knob-skirt"></span>
+  </div>
+  <span class:list={[narrow ? 'min-w-[46px]' : 'min-w-[72px]', 'readout text-center font-medium tabular-nums']} data-value></span>
+</div>

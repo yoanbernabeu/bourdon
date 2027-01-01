@@ -1,0 +1,6 @@
+---
+// A ladder of lamps beside a fader. main.ts lights it through --m, 0 to 1.
+interface Props { strip: number; lamps?: number }
+const { strip, lamps = 14 } = Astro.props;
+---
+<span class="meter" data-meter={strip} data-lamps={lamps} style={`--n:${lamps}`} aria-hidden="true"></span>

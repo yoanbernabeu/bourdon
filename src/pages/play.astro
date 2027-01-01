@@ -1,0 +1,161 @@
+---
+import '../styles/global.css';
+import Dial from '../components/Dial.astro';
+import Fader from '../components/Fader.astro';
+import Knob from '../components/Knob.astro';
+import Meter from '../components/Meter.astro';
+import Pattern from '../components/Pattern.astro';
+import Rocker from '../components/Rocker.astro';
+import name from '../assets/name.webp';
+import { ROOTS } from '../app/params.ts';
+import { FACTORY } from '../app/scenes.ts';
+import { PAGES } from '../app/surface.ts';
+
+const white = [0, 2, 4, 5, 7, 9, 11];
+const strips = [0, 1, 2, 3, 4, 5, 6, 7];
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, viewport-fit=cover" />
+    <meta name="description" content="Bourdon, a six-voice drone instrument for the browser and the Akai MIDImix." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Play Bourdon" />
+    <meta property="og:description" content="A drone instrument in your browser. Open it, press play, stay a while." />
+    <meta property="og:image" content={new URL('/preview.jpg', Astro.site)} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#1b1a17" />
+    <title>Bourdon</title>
+  </head>
+  <body class="front font-sans" data-view="pad">
+    <main class="flex min-h-dvh min-w-[1240px]">
+      <div class="walnut cheek relative z-2 w-9 shrink-0 rounded-r-sm"></div>
+      <div class="front-face flex min-w-0 grow flex-col">
+        <section class="panel top relative grid min-h-[270px] grow grid-cols-[1fr_auto_1fr] items-stretch gap-6 overflow-hidden px-6 py-2" aria-label="Pitch, view and time">
+          <div class="flex flex-col items-start justify-between pt-1 pb-2">
+            <h1 class="at-name relative z-1"><img src={name.src} alt="Bourdon" width="260" height="50" class="-mt-1 -mb-0.5 -ml-2.5 block" /></h1>
+            <div class="plate at-scenes w-[402px]" style="padding-block:8px" role="group" aria-label="Scenes">
+              <div class="flex gap-1.5">
+                {FACTORY.map((_, i) => <button type="button" class="scene-key" data-scene={i} aria-pressed="false">{i + 1}</button>)}
+              </div>
+              <div class="mt-1.5 flex h-8 items-center gap-3 text-[15px]">
+                <input id="scene-name" class="scene-name" maxlength="24" spellcheck="false" autocomplete="off" aria-label="Name of the scene" disabled />
+                <p id="scene-ask" class="grow" hidden aria-live="polite">Save to which number?</p>
+                <Dial id="morph" narrow />
+                <button type="button" id="scene-play" class="page-key" hidden>Play it</button>
+                <button type="button" id="scene-back" class="scene-text" hidden></button>
+                <button type="button" id="scene-save" class="scene-text" title="Keep the current sound as a scene">Save</button>
+                <button type="button" id="scene-share" class="scene-text" title="A link that holds this sound, to send to someone" aria-live="polite">Share</button>
+              </div>
+            </div>
+            <div class="plate at-root flex items-end gap-5">
+              <div class="piano w-[220px]">
+                <p class="mb-2 text-[15px]">Root</p>
+                <div class="relative h-[84px] rounded-b bg-pit p-1" role="group" aria-label="Root note">
+                  <div class="relative h-full">
+                    {ROOTS.map((name, n) => white.includes(n)
+                      ? <button type="button" class="key key-white" style={`left:${(white.indexOf(n) * 100) / 7}%`} data-root={n} aria-pressed="false">{name}</button>
+                      : <button type="button" class="key key-black" style={`left:${((white.indexOf(n - 1) + 1) * 100) / 7 - 5}%`} data-root={n} aria-pressed="false" aria-label={name}></button>)}
+                  </div>
+                </div>
+              </div>
+              <Knob id="glide" size={56} />
+              <Rocker id="equal" label="Equal" tint="sky" title="Off: pure intervals. On: tempered, to play with other instruments." />
+            </div>
+          </div>
+
+          <div id="pad" class="at-view relative grid cursor-crosshair touch-none place-items-center select-none">
+            <div class="round relative aspect-square h-[calc(100dvh-514px)] min-h-[252px]">
+              <div class="sky"></div>
+              <div id="aura" class="aura"></div>
+              <div class="glass"></div>
+              <canvas id="view" class="absolute inset-[12.5%] h-[75%] w-[75%] rounded-full" aria-hidden="true"></canvas>
+              <div class="shine"></div>
+              <div class="bezel"></div>
+              <p id="hint" class="pointer-events-none absolute inset-x-0 bottom-[27%] text-center text-[16px] text-shadow-lg" aria-live="polite"></p>
+            </div>
+            <span id="finger" aria-hidden="true"></span>
+          </div>
+
+          <div class="flex flex-col items-end justify-between py-2">
+            <div class="plate at-power flex items-center gap-5">
+              <p data-midi class="max-w-[190px] text-right text-[15px] leading-tight text-ash" aria-live="polite"></p>
+              <button type="button" id="record" class="rocker rocker-lacquer text-[15px]" aria-pressed="false" title="Records what you hear, as a WAV file"><i style="width:69px;height:36px"></i><span id="record-text" class="tabular-nums">Record</span></button>
+              <button type="button" id="power" class="rocker rocker-lacquer text-[15px]" aria-pressed="false"><i style="width:69px;height:36px"></i>Power</button>
+            </div>
+            <div class="plate at-room flex items-end gap-1">
+              <Knob id="cross" size={52} />
+              <Knob id="drive" size={52} />
+              <Knob id="drift" size={52} />
+              <Knob id="fade" size={52} />
+              <div class="mb-1 ml-2 flex flex-col items-center gap-2">
+                <Rocker id="sync" label="Sync" tint="sky" title="On: the movements of the Move page follow the tempo" />
+                <button type="button" id="panic" class="page-key px-3 text-[15px]">Silence</button>
+              </div>
+            </div>
+            <p data-midi class="at-midi small-only text-center text-[15px] text-ash"></p>
+            <div id="levels" class="small-only" role="group" aria-label="Level of each voice">
+              {[0, 1, 2, 3, 4, 5].map((s) => (
+                <div role="group" aria-label={`Voice ${s + 1}`}>
+                  <div class="flex justify-center gap-1"><Fader id={`v${s + 1}.level`} strip={s} /><Meter strip={s} /></div>
+                  <Rocker id={`v${s + 1}.mute`} label="Mute" tint="lacquer" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <div class="walnut-bar bar flex items-center gap-3 px-8 py-1.5">
+          <div class="page-keys flex gap-1.5" role="group" aria-label="Pages of the console">
+            {PAGES.map((p, i) => <button type="button" class="page-key text-[15px]" style="padding-inline:14px" data-page={i} aria-pressed="false">{p}</button>)}
+          </div>
+          <p id="page-hint" class="ml-3 grow text-[15px] text-shadow-md"></p>
+          <Dial id="chance" narrow />
+          <Dial id="tempo" />
+          <button type="button" id="tap" class="page-key flex items-center gap-2 text-[15px]" title="Tap the beat here, or on the B key"><span id="beat" class="jewel jewel-amber h-4 w-4"></span>Tap</button>
+        </div>
+
+        <section id="console" class="panel grid min-h-[448px] shrink-0 grid-cols-9 px-3 pt-2 pb-3" aria-label="Console">
+          <Pattern />
+          {strips.map((s) => {
+            const name = s === 6 ? 'Echo' : s === 7 ? 'Space' : `Voice ${s + 1}`;
+            const id = s === 6 ? 'echo' : 'space';
+            return (
+              <div class:list={['strip screened flex flex-col gap-1.5 px-2 ', s > 0 && 'border-l', s === 6 && 'border-l-2']} role="group" aria-label={name}>
+                <div class="flex items-baseline justify-between px-1">
+                  <span class="text-[16px] font-medium" data-strip-name={s < 6 ? s : undefined}>{name}</span>
+                  {s < 6 && <span class="readout font-display text-[10px] leading-none" data-note={s}></span>}
+                </div>
+                {[0, 1, 2].map((r) => <Knob strip={s} row={r} />)}
+                <div class="mt-1 flex h-[118px] items-stretch justify-center gap-2">
+                  <Fader id={s < 6 ? undefined : `${id}.level`} strip={s} />
+                  <Meter strip={s} />
+                  <div class="ml-0.5 flex flex-col justify-around">
+                    {s < 6 && <Fragment><Rocker strip={s} button="mute" label="Mute" tint="lacquer" /><Rocker strip={s} button="solo" label="Solo" tint="sun" /><Rocker strip={s} button="rec" label="Swell" tint="sky" hold /></Fragment>}
+                    {s === 6 && <Fragment><Rocker id="echo.hold" label="Hold" tint="lacquer" title="The echo goes round for ever" /><Rocker id="echo.double" label="Double" tint="sky" hold title="Hold: an octave up" /></Fragment>}
+                    {s === 7 && <Fragment><Rocker id="space.freeze" label="Freeze" tint="lacquer" title="The reverb stands still" /><Rocker id="space.bloom" label="Bloom" tint="sky" hold title="Hold: every voice goes into the reverb" /></Fragment>}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+          <div class="master screened flex flex-col items-center gap-3 border-l-2 px-2" role="group" aria-label="Master">
+            <span class="self-start px-1 text-[16px] font-medium">Master</span>
+            <div class="vu" aria-hidden="true"><div class="vu-window"><div id="needle" class="vu-hand"></div></div></div>
+            <div class="flex grow gap-3"><Fader id="master" strip={8} /><Meter strip={8} lamps={28} /></div>
+            <div class="flex h-6 items-center gap-2 text-[13px] text-ash"><span id="peak" class="jewel jewel-red h-5 w-5"></span>Limit</div>
+          </div>
+        </section>
+        <nav class="walnut-bar views small-only" aria-label="Views">
+          {[['pad', 'Pad'], ['console', 'Console'], ['settings', 'Settings']].map(([view, text]) => <button type="button" class="page-key" data-view-key={view} aria-pressed="false">{text}</button>)}
+        </nav>
+      </div>
+      <div class="walnut cheek relative z-2 w-9 shrink-0 rounded-l-sm"></div>
+    </main>
+    <div class="room"></div>
+    <script>import '../app/main.ts';</script>
+  </body>
+</html>

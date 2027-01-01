@@ -1,0 +1,12 @@
+---
+// Fixed target (`id`), or a strip's knob whose target follows the page.
+interface Props { id?: string; strip?: number; row?: number; size?: number }
+const { id, strip, row, size = 42 } = Astro.props;
+---
+<div class="grid justify-items-center" data-control="knob" data-id={id} data-strip={strip} data-row={row}>
+  <div class="text-[13px] leading-none" data-label></div>
+  <div class="knob" style={`--size:${size}px;margin-top:12px`} role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-orientation="vertical">
+    <span class="knob-skirt"></span><span class="knob-wait"></span><span class="knob-moves"></span>
+  </div>
+  <div class="text-[13px] leading-none text-ash tabular-nums whitespace-nowrap" data-value></div>
+</div>
