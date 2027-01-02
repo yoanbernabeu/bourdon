@@ -92,7 +92,7 @@ test('a busy take is light for the audio thread', (t) => {
   const gestures = Array.from({ length: 800 }, (_, i) => ({ at: i / 20, beat: 0, set: ids.slice(0, 100).map((id): [string, number] => [id, (i % 100) / 100]) }));
   const quiet = new Reel(SR), l = new Float32Array(128), time = (r: Reel, g: typeof gestures) => {
     r.receive({ settings: store.settings() }); r.receive({ play: true });
-    r.receive({ replay: { values: { ...values, [v(0, 'level')]: 0 }, drums: store.drums.lines, hand: [0, 0], pose: { position: 0, turns: [], gate: 1, open: [] }, gestures: g, length: 99, off: false }, run: 1, master: 0.5 });
+    r.receive({ replay: { edition: 5, engine: 1, rate: SR, values: { ...values, [v(0, 'level')]: 0 }, drums: store.drums.lines, hand: [0, 0], pose: { position: 0, turns: [], gate: 1, open: [] }, gestures: g, length: 99, off: false }, run: 1, master: 0.5 });
     (r.engine as unknown as { process: () => void }).process = () => {}; (r.engine as unknown as { panicking: boolean }).panicking = false;   // the gestures alone
     const t0 = performance.now(); for (let i = 0; i < (40 * SR) / 128; i++) r.process(l, l, 128); return performance.now() - t0;
   };

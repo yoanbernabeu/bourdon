@@ -1,11 +1,11 @@
 // The page's side of a take: collects the gestures while it is recorded, and turns the controls while it plays again.
 // No browser API here. The sound itself is replayed by `reel.ts`, on the audio thread.
 import type { Hand } from './pad.ts';
-import { params, type Store } from './params.ts';
-import type { Answer, Change, Gesture, Take } from './reel.ts';
+import { EDITION, params, type Store } from './params.ts';
+import { ENGINE, type Answer, type Change, type Gesture, type Take } from './reel.ts';
 
 export class Tape {
-  /** The last take. Kept in memory only. */
+  /** The take that is playing, or was recorded last. */
   take: Take | null = null;
   capturing = false; playing = false;
   /** Seconds into the replay. */
@@ -14,6 +14,7 @@ export class Tape {
   private store: Store; private hand: Hand;
   private draft: Take | null = null; private from = 0; private rate = 1;
   private changed = new Set<string>(); private lean: [number, number] = [0, 0];
+  private scene: Gesture['scene'];
   private marks = new Map<number, Gesture>(); private mark = 0;
   private held = new Set<string>(); private next = 0; private at: [number, number] = [0, 0];
 
@@ -26,15 +27,18 @@ export class Tape {
 
   begin(rate: number) {
     const { store, hand } = this;
-    this.rate = rate; this.capturing = true; this.changed.clear(); this.marks.clear(); this.lean = [hand.x, hand.y];
-    this.draft = { values: Object.fromEntries([...params.keys()].map((id) => [id, store.get(id)])), drums: structuredClone(store.drums.lines), hand: [hand.x, hand.y], pose: { position: 0, turns: [], gate: 1, open: [] }, gestures: [], length: 0, off: false };
+    this.rate = rate; this.capturing = true; this.changed.clear(); this.marks.clear(); this.scene = undefined; this.lean = [hand.x, hand.y];
+    this.draft = { edition: EDITION, engine: ENGINE, rate, values: Object.fromEntries([...params.keys()].map((id) => [id, store.get(id)])), drums: structuredClone(store.drums.lines), hand: [hand.x, hand.y], pose: { position: 0, turns: [], gate: 1, open: [] }, gestures: [], length: 0, off: false };
   }
+  /** A scene begins to come in: the next gesture says so. */
+  announce(name: string, seconds: number) { if (this.capturing) this.scene = { name, seconds }; }
   /** What has changed since the last message, as a gesture waiting for its time. Gives the mark to send along. */
   note(panic = false): number | undefined {
     if (!this.capturing) return undefined;
     const c = this.changes(this.hand.x !== this.lean[0] || this.hand.y !== this.lean[1]);
     if (!c && !panic) return undefined;
-    this.marks.set(++this.mark, { at: 0, beat: 0, ...(c ?? { set: [] }), ...(panic && { panic: true as const }) });
+    this.marks.set(++this.mark, { at: 0, beat: 0, ...(c ?? { set: [] }), ...(panic && { panic: true as const }), ...(this.scene && { scene: this.scene }) });
+    this.scene = undefined;
     return this.mark;
   }
   end(off: boolean) { this.capturing = false; if (this.draft) this.draft.off = off; }
@@ -54,10 +58,11 @@ export class Tape {
 
   // ---- Replay -----------------------------------------------------------------------------------------------------
 
-  start(take: Take) {
-    this.playing = true; this.run++; this.time = 0; this.next = 0; this.changed.clear(); this.held = new Set(['master']);
+  start(take: Take, at = 0) {
+    this.take = take; this.playing = true; this.run++; this.next = 0; this.changed.clear(); this.held = new Set(['master']);
     this.at = [...take.hand];
     this.put({ set: Object.entries(take.values), drums: take.drums });
+    this.follow(at);
   }
   /** What the player has just touched: theirs until the end of the replay. */
   touched(): Change | null {

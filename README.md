@@ -12,6 +12,7 @@ Six voices tuned around one root, an echo, a reverb, a drum grid, and no hurry a
 - **Six skanks** for dub and steppers: grand piano, tonewheel organ with its turning cabinet, and four synth stabs, in time with the drums, each one with its own phaser, flanger, chorus, pan or wah, and a dub echo and a spring reverb of their own
 - **Autopilot**, which lets the sound wander by itself for hours
 - **WAV recording**, 24-bit stereo
+- **Tape**: every recording also keeps your gestures. Replay it on the instrument, take a control back while it plays, export it as a file, or turn it into a WAV without playing it
 - **Akai MIDImix** support with its factory settings (Chrome or Edge), and mouse, touch or keyboard everywhere else
 
 ## Drone meets dub
@@ -51,6 +52,7 @@ Browsers only allow the sound engine on `localhost` or over https.
 | B | Tap the tempo |
 | P | Autopilot |
 | R | Record |
+| L | Replay the last take |
 | X | Full screen |
 
 ## How it is made
@@ -58,7 +60,7 @@ Browsers only allow the sound engine on `localhost` or over https.
 | Folder | Contents |
 |---|---|
 | `src/engine/` | The sound engine: plain TypeScript in an AudioWorklet, no audio library |
-| `src/app/` | The instrument: values, scenes, autopilot, MIDI, sharing |
+| `src/app/` | The instrument: values, scenes, autopilot, takes, MIDI, sharing |
 | `src/pages/`, `src/components/` | The two pages, in Astro and Tailwind |
 | `tests/` | Tests that also listen to the engine: levels, tuning, silence |
 | `art/` | Python and Blender scripts that draw the front and photograph it |

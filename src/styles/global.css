@@ -324,6 +324,32 @@
   @media (prefers-reduced-motion: no-preference) { html:has(.home) { scroll-behavior: smooth; } }
 }
 
+/* ---- The Tape view: over the front, which waits behind. ---- */
+#tape { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; padding: calc(18px + env(safe-area-inset-top)) max(calc((100vw - 1080px) / 2), 16px, env(safe-area-inset-left)) 0; }
+#tape[hidden], #tape [hidden] { display: none; }
+#tape header { display: flex; align-items: center; gap: 10px; padding-bottom: 14px; }
+#tape h2 { flex: 1; font: 24px/1 var(--font-display); color: var(--color-sun); }
+#tape .page-key { min-height: 36px; padding: 4px 12px; font-size: 15px; white-space: nowrap; touch-action: manipulation; }
+#tape .page-key:disabled { opacity: .45; cursor: default; }
+#tape-empty { padding: 40px 0; max-width: 34em; font-size: 18px; }
+#tape-list { flex: 1; min-height: 0; overflow: hidden auto; touch-action: pan-y; display: flex; flex-direction: column; gap: 8px; padding: 3px; }
+.take { flex: none; display: grid; grid-template-columns: 72px minmax(150px, 240px) 1fr auto; align-items: center; gap: 14px; padding: 9px 14px; border-radius: 5px; background: linear-gradient(#fff6e017, #0000), #1d1b1899; box-shadow: 0 0 0 1px #0b0a08, inset 0 1px 0 #fff6e030, 1px 3px 4px #0008; }
+.take[data-now] { box-shadow: 0 0 0 2px var(--color-sun); }
+.take .scene-name { width: 100%; height: 32px; margin: 0; }
+.take .scene-name:focus { outline: 2px solid var(--color-sun); }
+.take-about { color: var(--color-ash); font-size: 15px; }
+.take-acts { display: flex; gap: 6px; }
+.take-acts .page-key { min-width: 62px; }
+.tape-line { min-height: 46px; display: flex; align-items: center; gap: 14px; }
+.tape-line .scene-text { padding: 8px 4px; }
+#tape-deck { display: flex; align-items: center; gap: 14px; margin-inline: calc(-1 * max((100vw - 1080px) / 2, 16px)); padding: 10px max(calc((100vw - 1080px) / 2), 16px) calc(10px + env(safe-area-inset-bottom)); }
+#tape-at { flex: 1; min-width: 0; height: 32px; accent-color: var(--color-sun); cursor: pointer; }
+.tape-name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 760px) {
+  .take { grid-template-columns: 72px 1fr; gap: 8px 12px; } .take-about, .take-acts { grid-column: 1 / -1; } .take-acts .page-key { flex: 1; min-width: 0; height: 40px; }
+  #tape h2 { font-size: 19px; } .tape-name { display: none; }
+}
+
 /* ---- Small screens ---- Outside the layers, to win over the utilities of the front.
    The same front, folded: Pad (porthole, scenes, root, levels), Console (the strips, side by side), Settings. */
 .small-only { display: none; }

@@ -8,6 +8,12 @@ import { FRAME, header } from '../engine/wav.ts';
 
 /** On a phone: heard even when the ring switch is on silent (Safari), and room enough not to crackle. */
 const PHONE = matchMedia('(pointer: coarse)').matches;
+/** The recorded piano of the skanks, for an engine at this rate. */
+export async function decodePiano(rate: number) {
+  const file = await fetch(pianoUrl); if (!file.ok) throw new Error(String(file.status));
+  const x = await new OfflineAudioContext(1, 1, rate).decodeAudioData(await file.arrayBuffer());
+  return cutPiano(x.getChannelData(0), x.getChannelData(1));
+}
 const MAX_BYTES = 4e9;   // a WAV file cannot be larger: about four hours
 
 /** The engine on the audio thread. Needs a click before it can start (browser rule). */
@@ -60,7 +66,7 @@ export class Audio {
   get rate() { return this.context!.sampleRate; }
   capture(on: boolean) { this.send({ capture: on }); }
   /** Plays a take again, in place of the sound. Null: gives the sound back to the page. */
-  replay(take: Take | null, run = 0, master = 0) { this.send(take ? { replay: take, run, master } : { replay: null }); }
+  replay(take: Take | null, run = 0, at = 0, master = 0) { this.send(take ? { replay: take, run, at, master } : { replay: null }); }
   hold(change: Change) { this.send({ hold: change }); }
 
   private piano = false;
@@ -69,9 +75,7 @@ export class Audio {
     if (this.piano || !this.context) return;
     this.piano = true;
     try {
-      const file = await fetch(pianoUrl); if (!file.ok) throw new Error(String(file.status));
-      const x = await this.context.decodeAudioData(await file.arrayBuffer());
-      this.send({ piano: cutPiano(x.getChannelData(0), x.getChannelData(1)) });
+      this.send({ piano: await decodePiano(this.context.sampleRate) });
     } catch (error) { this.piano = false; console.warn('The recorded piano could not be loaded', error); }
   }
 
