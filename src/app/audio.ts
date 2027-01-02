@@ -2,7 +2,7 @@ import pianoUrl from '../assets/piano.flac?url';
 import { cutPiano } from '../engine/keys.ts';
 import type { EngineSettings, Meters } from '../engine/settings.ts';
 import type { FromEngine } from '../engine/processor.ts';
-import type { Answer, Change, Take, ToEngine } from './reel.ts';
+import type { Answer, Change, Mirror, Part, ToEngine } from './reel.ts';
 import processorUrl from '../engine/processor.ts?worker&url';
 import { FRAME, header } from '../engine/wav.ts';
 
@@ -23,8 +23,10 @@ export class Audio {
   onTapeEnd: () => void = () => {};
   /** When a gesture was heard, for the take being recorded. */
   onAnswer: (a: Answer) => void = () => {};
-  /** How far a replay is, in seconds; null at its end. */
-  onReplay: (run: number, time: number | null) => void = () => {};
+  /** Where a replay is, and where its controls are. */
+  onReplay: (m: Mirror) => void = () => {};
+  /** It is over; `off`: in silence. */
+  onReplayEnd: (run: number, off: boolean) => void = () => {};
   private context: AudioContext | null = null;
   private node: AudioWorkletNode | null = null;
   private stopping = 0;
@@ -44,9 +46,9 @@ export class Audio {
       this.node = new AudioWorkletNode(context, 'bourdon', { numberOfInputs: 0, outputChannelCount: [2] });
       this.node.port.onmessage = ({ data }: MessageEvent<FromEngine>) => {
         if ('pcm' in data) this.collect(data.pcm, data.last);
-        else if ('mark' in data || 'captured' in data) this.onAnswer(data);
-        else if ('tape' in data) this.onReplay(...data.tape);
-        else if ('ended' in data) this.onReplay(data.ended, null);
+        else if ('mark' in data || 'captured' in data || 'dubbed' in data) this.onAnswer(data);
+        else if ('tape' in data) this.onReplay(data);
+        else if ('ended' in data) this.onReplayEnd(data.ended, data.off);
         else this.onMeters(data);
       };
       this.node.connect(context.destination);
@@ -65,9 +67,17 @@ export class Audio {
   panic(mark?: number) { this.send({ panic: true, mark }); }
   get rate() { return this.context!.sampleRate; }
   capture(on: boolean) { this.send({ capture: on }); }
-  /** Plays a take again, in place of the sound. Null: gives the sound back to the page. */
-  replay(take: Take | null, run = 0, at = 0, master = 0) { this.send(take ? { replay: take, run, at, master } : { replay: null }); }
+  /** Plays takes again, in place of the sound. Null: gives the sound back to the page. */
+  replay(parts: Part[] | null, run = 0, at = 0, part = '', master = 0) { this.send(parts ? { replay: parts, run, at, part, master } : { replay: null }); }
+  /** The playlist has changed while it plays. Only the new takes go along. */
+  parts(parts: Extract<ToEngine, { parts: unknown }>['parts']) { this.send({ parts }); }
+  /** The next take of the playlist, or this one. */
+  next(part: string | null = null) { this.send({ next: part }); }
   hold(change: Change) { this.send({ hold: change }); }
+  /** Gives controls back to the take. Null: all of them. */
+  back(ids: string[] | null = null) { this.send({ back: ids }); }
+  /** Writes what the player does over the take, until told otherwise; then it comes as an answer. */
+  dub(on: boolean) { this.send({ dub: on }); }
 
   private piano = false;
   /** Brings the recorded piano of the skanks. Without a network the computed one goes on playing. */

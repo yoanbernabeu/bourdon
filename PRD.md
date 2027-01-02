@@ -240,9 +240,9 @@ Page **SKANK** (demandée le 02/01/2027), pour mêler le dub steppa de sound sys
 - Sur les pages SKANK et DUB, les tranches 7 et 8 pilotent l'écho et le ressort **propres aux skanks** ; ailleurs, l'écho et la réverbe des drones. **DUB ECHO** : TIME calé sur le tempo (1/4 à 2 temps), REPEATS (jusqu'à l'auto-oscillation), TONE, HOLD, DOUBLE. **SPRING** : DECAY, DRIP (le claquement des spires), TONE, MUTE, CRASH (un coup sur le bac). Les répétitions de l'écho retombent un peu dans le ressort.
 - PULSE ne hache pas les skanks, CHANCE n'enlève que les coups légers, et le hublot joue sur leur TONE et leur ECHO. Ils font partie des scènes et des liens ; les liens déjà envoyés restent lisibles. Les scènes d'usine les éteignent, AUTOPILOT n'y touche pas.
 
-### 4.13 Tape : rejouer et retoucher une session (W5 codé)
+### 4.13 Tape : rejouer et retoucher une session (W5 et W6 codés)
 
-Défini le 02/01/2027. Codé : W5, soit le replay (bouton REPLAY, touche L), la bibliothèque, le fichier `.bourdon`, l'export WAV et le saut à un endroit de la prise. Reste à faire pour W6 et W7 : playlist, RETURN, OVERDUB, éditeur. Un lancement de scène est écrit geste par geste, avec un repère (nom et durée) dont l'éditeur fera un bloc ; les courbes ne sont pas allégées, la compression du fichier suffit (20 min d'autopilot et de scènes : 2,3 Mo). Une **prise** garde les gestes, pas le son : l'état de départ, puis tout ce qui a bougé, daté. Au replay, les potards tournent seuls et le moteur recalcule le son. On joue d'abord, on retouche ensuite : ce n'est pas un DAW.
+Défini le 02/01/2027. Codé : W5, soit le replay (bouton REPLAY, touche L), la bibliothèque, le fichier `.bourdon`, l'export WAV et le saut à un endroit de la prise. Codé aussi : W6, soit les playlists, NEXT (touche N), RETURN (C) et OVERDUB (O). Reste à faire pour W7 : l'éditeur. Un lancement de scène est écrit geste par geste, avec un repère (nom et durée) dont l'éditeur fera un bloc ; les courbes ne sont pas allégées, la compression du fichier suffit (20 min d'autopilot et de scènes : 2,3 Mo). Une **prise** garde les gestes, pas le son : l'état de départ, puis tout ce qui a bougé, daté. Au replay, les potards tournent seuls et le moteur recalcule le son. On joue d'abord, on retouche ensuite : ce n'est pas un DAW.
 
 **Usages** ✅ : finir un morceau, rejouer et prolonger une session en live, partager une session que l'autre peut reprendre en main.
 
@@ -275,9 +275,16 @@ Chaque geste est daté en secondes et en position rythmique.
 - **WAIT** : le dernier son tient, et la suite part au signal du joueur. C'est le mode du live ;
 - **STOP** : fondu de sortie, puis silence.
 
+Précisions de W6 (02/01/2027) :
+
+- Chaque passage a sa durée, de 1 à 180 s. En MORPH, les deux prises continuent de tourner pendant le passage. Une voix qui change de source ou de note se tait, change, puis revient, comme entre deux scènes.
+- **Le rythme ne se perd pas** : si les deux prises sont en rythme, la suivante attend la mesure pour entrer, et le tempo glisse de l'une à l'autre de façon à tomber sur ses temps. Si le joueur tient le tempo, c'est le sien qui compte.
+- Après un STOP, la suite attend aussi NEXT. La dernière prise a deux fins : HOLD, le son reste, ou STOP, fondu puis Power coupé.
+- NEXT, ou PLAY sur une ligne, amène une prise à tout moment. La playlist se modifie pendant qu'elle joue.
+
 La playlist pointe vers les prises : retoucher une prise la change partout. Supprimer une prise utilisée demande confirmation.
 
-**La main gagne, ici aussi** : un réglage touché pendant le replay quitte la bande, les autres continuent. **RETURN** le rend à la bande, en douceur. En live, rien n'est écrit ; en **OVERDUB**, le geste remplace celui de la bande. Les faders de la MIDImix ne sont pas motorisés : ils doivent rattraper la valeur avant d'agir.
+**La main gagne, ici aussi** : un réglage touché pendant le replay quitte la bande, les autres continuent. **RETURN** le rend à la bande, en douceur. En live, rien n'est écrit ; en **OVERDUB**, le geste remplace celui de la bande, dans une copie : la prise d'origine ne change jamais. L'overdub porte sur une prise seule, pas sur une playlist, et n'écrit pas le master. Un bouton momentané (THROW, SWELL) et le hublot reviennent à la bande dès qu'on les lâche. Les faders de la MIDImix ne sont pas motorisés : ils doivent rattraper la valeur avant d'agir.
 
 **Importer et exporter** ✅ :
 
@@ -314,7 +321,7 @@ La playlist pointe vers les prises : retoucher une prise la change partout. Supp
 - `src/pages/index.astro`, `src/app/listen.ts` : la page d'accueil (`/`), en anglais comme l'instrument. Une section y présente les skanks et ouvre la scène « Steppa dub » (`src/app/steppa.ts`, le même lien que dans le README). Les huit scènes y jouent pour de vrai, avec le même moteur ; le hublot y est un pavé tactile, et la scène choisie s'envoie par lien ; rien n'y est enregistré. Chaque scène a sa photo, et l'une se fond dans l'autre comme les sons.
 - `src/app/about.ts`, `src/components/Meta.astro` : ce que Bourdon dit de lui-même aux réseaux sociaux, aux moteurs de recherche et aux moteurs IA (balises, données structurées, questions de l'accueil, `/llms.txt`, `/robots.txt`, `/sitemap.xml`). Adresse publique : `https://bourdon.yoandev.co` (`astro.config.mjs`, ou la variable `SITE`). Cartes de partage : `art/cards.mjs`.
 - `src/app/handoff.ts` : de l'accueil à l'instrument sans couper le son. La page n'est pas rechargée : son contenu est remplacé, et l'instrument reprend le moteur qui joue, le fondu en cours et la position du hublot. Le volume et le MORPH du joueur reviennent ; une scène qu'il a enregistrée au même numéro n'est pas touchée. Son coupé, les liens restent des liens ordinaires.
-- `src/app/reel.ts`, `src/app/tape.ts` : la prise entière est confiée au moteur audio, qui date les gestes à l'enregistrement et les rejoue lui-même, car les minuteries de la page (50 ms pour un MORPH) sont trop grossières pour un skank et ralentissent quand l'onglet est caché. L'écran suit le son, jamais l'inverse. `shelf.ts` garde les prises dans IndexedDB (`localStorage` est trop petit), `file.ts` écrit et vérifie les fichiers `.bourdon`, `render.ts` calcule le WAV avec le même moteur dans un Worker, `library.ts` est la vue TAPE.
+- `src/app/reel.ts`, `src/app/tape.ts` : la prise entière est confiée au moteur audio, qui date les gestes à l'enregistrement et les rejoue lui-même, car les minuteries de la page (50 ms pour un MORPH) sont trop grossières pour un skank et ralentissent quand l'onglet est caché. L'écran suit le son, jamais l'inverse. `shelf.ts` garde les prises dans IndexedDB (`localStorage` est trop petit), `file.ts` écrit et vérifie les fichiers `.bourdon`, `render.ts` calcule le WAV avec le même moteur dans un Worker, `library.ts` est la vue TAPE et `playlists.ts` ses playlists. Les passages se calculent aussi sur le fil audio (`cross.ts`) ; la page recopie les valeurs qu'il lui envoie 30 fois par seconde. `overdub.ts` écrit les gestes du joueur dans une copie de la prise.
 - `art/` : tout ce qui se voit et n'est pas du CSS. Les pièces de la façade modélisées dans Blender (`parts.py`), la peinture et le cadran (`flat.py`), l'usure et le ruban adhésif (`wear.py`), la mise en place dans `src/assets/` (`pack.py`), puis les photos de l'accueil : `front.mjs` relève la façade de l'app, `studio.py` monte la machine entière et la photographie, `photos.py` recadre. Les huit lieux : `fronts.mjs` relève la façade dans chaque scène, `lit.py` en isole ce qui brille, `places.py` bâtit les décors et photographie.
 - Usure (31/12/2026) : l'objet a vécu. Elle se voit là où passent les doigts, jamais sous une valeur à lire.
 - Façade (31/12/2026) : elle doit se lire comme un vrai objet d'époque. Pas d'effet d'écran : une valeur se lit sur une graduation éclairée, une fenêtre de verre fumé ou une aiguille.
@@ -330,7 +337,7 @@ La playlist pointe vers les prises : retoucher une prise la change partout. Supp
 | **W3 — Scènes et enregistrement** (codé) | 8 scènes, passage lent, WAV | Une improvisation enregistrée de bout en bout par Yoan |
 | **W4 — Site** | Page de présentation, doc, fonctionnement hors ligne, mise en ligne | L'adresse publique marche |
 | **W5 — Tape : rejouer** (codé) | Prises, replay, bibliothèque, fichier `.bourdon`, export WAV | Une session de 20 min, exportée puis importée dans un autre navigateur, se rejoue avec les mêmes gestes |
-| **W6 — Tape : le live** | Playlist, MORPH / WAIT / STOP, reprise en main, RETURN, OVERDUB | Yoan a joué un set entier par-dessus une playlist, avec sa MIDImix |
+| **W6 — Tape : le live** (codé) | Playlist, MORPH / WAIT / STOP, reprise en main, RETURN, OVERDUB | Yoan a joué un set entier par-dessus une playlist, avec sa MIDImix |
 | **W7 — Tape : l'éditeur** | Frise, courbes, blocs, copier-coller, calage, annuler | Yoan a fini un morceau sans rejouer la prise |
 
 ## 8. Points ouverts

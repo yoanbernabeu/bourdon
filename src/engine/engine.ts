@@ -60,6 +60,8 @@ export class Engine {
   get ready() { return !this.panicking; }
   private empty() { for (const v of this.voices) v.shut(); this.beats.shut(); this.skanks.shut(); this.echo.clear(); this.space.clear(); }
   pose(): Pose { return { position: this.beats.position, turns: Array.from(this.turns), gate: this.gate, open: this.voices.map((v) => v.open) }; }
+  /** Moves the rhythm to another count, without a break in the sound. */
+  seek(position: number) { this.beats.seek(position); }
   /** Starts from `pose`, out of silence. */
   begin(settings: EngineSettings, pose: Pose) {
     this.empty(); this.set(settings);

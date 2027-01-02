@@ -12,7 +12,7 @@ Six voices tuned around one root, an echo, a reverb, a drum grid, and no hurry a
 - **Six skanks** for dub and steppers: grand piano, tonewheel organ with its turning cabinet, and four synth stabs, in time with the drums, each one with its own phaser, flanger, chorus, pan or wah, and a dub echo and a spring reverb of their own
 - **Autopilot**, which lets the sound wander by itself for hours
 - **WAV recording**, 24-bit stereo
-- **Tape**: every recording also keeps your gestures. Replay it on the instrument, take a control back while it plays, export it as a file, or turn it into a WAV without playing it
+- **Tape**: every recording also keeps your gestures. Replay it on the instrument, take a control back while it plays, overdub it, chain takes into a playlist, export it as a file, or turn it into a WAV without playing it
 - **Akai MIDImix** support with its factory settings (Chrome or Edge), and mouse, touch or keyboard everywhere else
 
 ## Drone meets dub
@@ -52,7 +52,10 @@ Browsers only allow the sound engine on `localhost` or over https.
 | B | Tap the tempo |
 | P | Autopilot |
 | R | Record |
-| L | Replay the last take |
+| L | Replay the last take or playlist |
+| N | Next take of the playlist |
+| C | Give back to the take what you have touched |
+| O | Overdub |
 | X | Full screen |
 
 ## How it is made

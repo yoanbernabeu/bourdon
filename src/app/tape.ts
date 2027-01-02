@@ -2,21 +2,23 @@
 // No browser API here. The sound itself is replayed by `reel.ts`, on the audio thread.
 import type { Hand } from './pad.ts';
 import { EDITION, params, type Store } from './params.ts';
-import { ENGINE, type Answer, type Change, type Gesture, type Take } from './reel.ts';
+import { ENGINE, type Answer, type Change, type Gesture, type Mirror, type State, type Take } from './reel.ts';
 
 export class Tape {
   /** The take that is playing, or was recorded last. */
   take: Take | null = null;
   capturing = false; playing = false;
-  /** Seconds into the replay. */
-  time = 0;
+  /** Seconds into the take that is heard, which one of the playlist it is, and what happens there. */
+  time = 0; part = ''; state: State = 'play';
+  /** What the player does is being written over the take. */
+  dubbing = false;
   run = 0;
   private store: Store; private hand: Hand;
   private draft: Take | null = null; private from = 0; private rate = 1;
   private changed = new Set<string>(); private lean: [number, number] = [0, 0];
   private scene: Gesture['scene'];
   private marks = new Map<number, Gesture>(); private mark = 0;
-  private held = new Set<string>(); private next = 0; private at: [number, number] = [0, 0];
+  private held = new Set<string>(); private at: [number, number] = [0, 0];
 
   constructor(store: Store, hand: Hand) {
     this.store = store; this.hand = hand;
@@ -43,7 +45,7 @@ export class Tape {
   }
   end(off: boolean) { this.capturing = false; if (this.draft) this.draft.off = off; }
   /** The engine says when something was heard. True when this completes the take. */
-  answer(a: Answer) {
+  answer(a: Exclude<Answer, { dubbed: unknown }>) {
     const { draft } = this;
     if (!draft) return false;
     if ('mark' in a) {
@@ -58,28 +60,32 @@ export class Tape {
 
   // ---- Replay -----------------------------------------------------------------------------------------------------
 
-  start(take: Take, at = 0) {
-    this.take = take; this.playing = true; this.run++; this.next = 0; this.changed.clear(); this.held = new Set(['master']);
-    this.at = [...take.hand];
-    this.put({ set: Object.entries(take.values), drums: take.drums });
-    this.follow(at);
+  /** `part`: the take of the playlist it begins with. */
+  start(take: Take, at = 0, part = '') {
+    this.take = take; this.playing = true; this.run++; this.changed.clear(); this.held = new Set(['master']);
+    this.time = at; this.part = part; this.state = 'play'; this.dubbing = false; this.at = [...take.hand];
+    if (!at) this.put({ set: Object.entries(take.values), drums: take.drums });
   }
-  /** What the player has just touched: theirs until the end of the replay. */
+  /** Something is in the hand of the player, and has left the take. */
+  get mine() { return this.playing && this.held.size > 1; }
+  holds(id: string) { return this.playing && id !== 'master' && this.held.has(id); }
+  /** What the player has just touched: theirs until they give it back. A button that is let go is the take's again. */
   touched(): Change | null {
     const c = this.changes(this.hand.busy || this.held.has('hand'));
-    for (const [id] of c?.set ?? []) this.held.add(id);
+    for (const [id, x] of c?.set ?? []) if (params.get(id)!.momentary && !x) this.held.delete(id); else this.held.add(id);
     if (c?.drums) this.held.add('drums');
     if (c?.hand) this.held.add('hand');
     return c;
   }
+  /** The finger has left the porthole, and the sound has come back from it. */
+  get released() { return this.held.has('hand') && !this.hand.busy && !this.hand.x && !this.hand.y; }
+  /** The take has these controls again, or all of them. */
+  back(ids?: string[]) { for (const id of ids ?? [...this.held]) if (id !== 'master') this.held.delete(id); }
   /** Brings the controls where the sound is. */
-  follow(time: number) {
-    this.time = time;
-    for (let g; (g = this.take!.gestures[this.next]) && g.at <= time; this.next++) this.put(g);
-  }
+  follow(m: Mirror) { [, this.time] = m.tape; this.part = m.part; this.state = m.state; this.put(m); }
   /** The player has the whole instrument again, as it sounds now. */
   stop() {
-    this.playing = false; this.changed.clear();
+    this.playing = this.dubbing = false; this.changed.clear();
     for (const p of params.values()) if (p.momentary && !this.held.has(p.id)) this.store.set(p.id, 0, this);
     if (!this.held.has('hand')) [this.hand.x, this.hand.y] = this.at;
   }

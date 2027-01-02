@@ -9,12 +9,14 @@ import { Needle, deflect, fall, heights } from './ladder.ts';
 import { handoff } from './handoff.ts';
 import { Library, clock, give } from './library.ts';
 import { Midi } from './midi.ts';
+import { overdub } from './overdub.ts';
 import { BEATS, EDITION, Store, b, params, k, upgrade, v } from './params.ts';
 import { Coach, Hand, pad } from './pad.ts';
 import { porthole } from './porthole.ts';
 import { FACTORY, Morph, Scenes, atTempo, capture, type Scene } from './scenes.ts';
+import { alone, type Log, type Part, type Take } from './reel.ts';
 import { decode, encode } from './share.ts';
-import { Shelf, drawer, type Info } from './shelf.ts';
+import { Shelf, drawer, type Info, type List } from './shelf.ts';
 import { Tape } from './tape.ts';
 import { DUB, KIT, MOVE, PATTERN, SKANK, Surface, buttonTarget, faderTarget, knobTarget, soloTarget } from './surface.ts';
 
@@ -46,6 +48,7 @@ const tape = new Tape(store, hand);
 function send() {
   if (!tape.playing) return audio.set(hand.lean(settings), tape.note());
   const mine = tape.touched(); if (mine) audio.hold(mine);   // the take goes on with the rest
+  if (tape.released) giveBack(['hand']);
 }
 let meters: Meters = { voices: Array(VOICES).fill(0), moves: Array(VOICES).fill(0), echo: 0, space: 0, peak: 0, beats: [0, 0, 0, 0, 0], skanks: STABS.map(() => 0), dub: 0, spring: 0, pulse: 0, beat: 0.5, position: 0, note: -1 };
 let power = false, problem = '';
@@ -127,6 +130,7 @@ function draw() {
     c.slider.toggleAttribute('data-choice', Boolean(p.steps));
     c.el.toggleAttribute('data-idle', surface.page === MOVE && c.row < 2 && c.strip >= 0 && c.strip < VOICES && store.plain(`v${c.strip + 1}.depth`) < 0.01 || surface.page === DUB && (c.row === 1 || c.row === 2) && c.strip >= 0 && c.strip < VOICES && store.plain(k(c.strip, 'mod')) === 0);
     c.slider.toggleAttribute('data-auto', power && autopilot.moves(id));
+    c.el.toggleAttribute('data-mine', tape.holds(id));
     if (c.label) c.label.textContent = p.label;
     if (c.value) c.value.textContent = text;
     const waits = c.strip < 0 ? null : surface.waiting(c.strip, c.row);
@@ -154,8 +158,8 @@ function draw() {
   for (const b of all('[data-page]')) b.toggleAttribute('data-auto', power && busyOn(Number(b.dataset.page)));
   for (const b of all('[data-page]')) b.setAttribute('aria-pressed', String(Number(b.dataset.page) === surface.page));
   for (const n of all('[data-note]')) n.textContent = surface.page < KIT ? store.note(Number(n.dataset.note)) : surface.page < SKANK && n.dataset.note === '0' ? store.subNote() : '';
-  $('page-hint').textContent = (offered && 'Someone sent you this scene. Save it to keep it.') || (pointed >= 0 && scenes.get(pointed).about) || (power && autopilot.says) || PAGE_HINTS[surface.page]!;
-  const chords = surface.page === SKANK && pointed < 0 && !offered;
+  $('page-hint').textContent = (offered && 'Someone sent you this scene. Save it to keep it.') || (pointed >= 0 && scenes.get(pointed).about) || replaySays() || (power && autopilot.says) || PAGE_HINTS[surface.page]!;
+  const chords = surface.page === SKANK && pointed < 0 && !offered && !replaySays();
   $('chords').hidden = !chords; $('page-hint').hidden = chords; $<HTMLSelectElement>('chord').value = String(store.plain('chord'));
   for (const el of all('[data-scene]')) {
     const i = Number(el.dataset.scene), s = scenes.get(i);
@@ -180,12 +184,17 @@ function draw() {
   $('record').setAttribute('aria-pressed', String(recording));
   $('replay').hidden = recording && !tape.playing || !shelf.infos.length; $('replay').setAttribute('aria-pressed', String(tape.playing));
   $('replay-text').textContent = tape.playing ? clock(tape.time) : 'Replay'; $('autopilot').setAttribute('aria-pressed', String(autopilot.on));
+  const ahead = tape.playing && playing ? following() : null, asks = tape.state === 'wait' || tape.state === 'silent';
+  document.body.toggleAttribute('data-replay', tape.playing); $('autopilot').hidden = tape.playing;
+  $('return').hidden = !tape.playing; $('return').setAttribute('aria-pressed', String(tape.mine));
+  $('overdub').hidden = !tape.playing || playing !== null; $('overdub').setAttribute('aria-pressed', String(tape.dubbing));
+  $('next').hidden = !ahead; $('next').toggleAttribute('data-asks', asks); $('next').setAttribute('aria-pressed', String(tape.state === 'due' || tape.state === 'cross'));
   $('console').toggleAttribute('data-editing', surface.page === PATTERN);
   library.draw();
   if (surface.page === PATTERN) editor.draw();
   $('power').setAttribute('aria-pressed', String(power));
   document.body.toggleAttribute('data-on', power); document.body.toggleAttribute('data-new', !power && !scenes.now && !offered);
-  $('hint').textContent = problem || (offered ? `${touch.matches ? 'Tap' : 'Click'} to hear it` : '') || hint() || (power ? coach.text : '');
+  $('hint').textContent = problem || (ahead && asks ? `Next brings ${ahead.info.name}` : '') || (offered ? `${touch.matches ? 'Tap' : 'Click'} to hear it` : '') || hint() || (power ? coach.text : '');
   for (const b of all('[data-view-key]')) b.setAttribute('aria-pressed', String(b.dataset.viewKey === document.body.dataset.view));
 }
 // On a small screen the front folds into three views. The porthole is a pad on every screen.
@@ -462,52 +471,116 @@ audio.onTapeEnd = () => void endRecording();
 
 const shelf = new Shelf(drawer());
 let began = { name: 'Take', date: 0 };
-/** The take that Replay plays: the last one recorded or played. */
+/** What Replay plays: the last take or playlist recorded or played. */
 let current: string | null = null;
+/** The playlist that is playing, and the places the audio thread knows. */
+let playing: { list: List; known: Set<string> } | null = null;
+/** The take that is heard. */
+let heard: Info | null = null;
+/** The take under an overdub, and the name of the copy to come. */
+let under: { take: Take; name: string } | null = null;
 const library = new Library(shelf, {
-  now: () => (tape.playing && current ? { id: current, time: tape.time } : null),
-  play: (info, at) => void play(info, at), stop: stopReplay, changed: () => requestDraw(),
+  now: () => (tape.playing && heard ? { id: heard.id, time: tape.time, ...(playing && { list: playing.list.id, key: tape.part }) } : null),
+  play: (info, at) => void play(info, at), stop: endReplay, changed: () => requestDraw(),
+  playList: (list, key) => void playList(list, key), next: (key) => audio.next(key), relay: (list) => void relay(list),
 });
 void shelf.load().then(() => requestDraw());
-audio.onAnswer = (a) => { if (tape.answer(a)) { current = library.add(began.name, began.date, tape.take!).id; library.list(); } };
-audio.onReplay = (run, time) => {
-  if (!tape.playing || run !== tape.run) return;
-  tape.follow(time ?? Infinity);
-  if (time === null) { const { off } = tape.take!; stopReplay(); if (off) void setPower(false); }
+audio.onAnswer = (a) => {
+  if ('dubbed' in a) return keepDub(a.dubbed);
+  if (tape.answer(a)) { current = library.add(began.name, began.date, tape.take!).id; library.list(); }
+};
+audio.onReplay = (m) => {
+  if (!tape.playing || m.tape[0] !== tape.run) return;
+  const other = m.part !== tape.part; tape.follow(m);
+  if (other && playing) { const at = shelf.items(playing.list).find((x) => x.item.key === m.part); if (at) { heard = at.info; scenes.guest = { ...scenes.guest!, name: heard.name }; } }
   requestDraw();
 };
+audio.onReplayEnd = (run, off) => { if (!tape.playing || run !== tape.run) return; stopReplay(); if (off) void setPower(false); requestDraw(); };
 async function toggleReplay() {
-  if (tape.playing) return stopReplay();
-  const info = shelf.infos.find((x) => x.id === current) ?? shelf.infos[0];
-  if (info && !recording) await play(info);
+  if (tape.playing) return endReplay();
+  if (recording) return;
+  const list = shelf.lists.find((x) => x.id === current && shelf.items(x).length); if (list) return playList(list);
+  const info = shelf.infos.find((x) => x.id === current) ?? shelf.infos[0]; if (info) await play(info);
 }
 let asked = 0;
 /** Plays a take again: the same gestures, at the same moments. What the player touches meanwhile is theirs. `at`: where to begin, in seconds. */
-async function play(info: Info, at = 0) {
+const play = (info: Info, at = 0) => roll(info.id, async () => { const take = await shelf.take(info.id); return take ? alone(take) : []; }, null, at);
+/** Plays takes one after the other. `key`: the place where it begins. */
+const playList = (list: List, key = '') => roll(list.id, () => shelf.parts(list), list, 0, key);
+async function roll(id: string, fetch: () => Promise<Part[]>, list: List | null, at: number, key = '') {
   if (tape.capturing) return library.say('Stop the recording first');
   const mine = ++asked;
   problem = ''; dismiss();
   if (!power) await setPower(true);
   if (!power) return library.say(problem);
-  const take = await shelf.take(info.id);
+  const parts = await fetch().catch(() => []), first = parts.find((p) => p.key === key) ?? parts[0];
   if (mine !== asked || !power || tape.capturing) return;
-  if (!take) { problem = 'This take could not be read'; library.say(problem); return requestDraw(); }
-  if (tape.playing) tape.stop();   // another one, or another place
+  const info = shelf.infos.find((x) => x.id === (list ? list.items.find((i) => i.key === first?.key)?.take : id));
+  if (!first || !info) { problem = `This ${list ? 'playlist' : 'take'} could not be read`; library.say(problem); return requestDraw(); }
+  if (tape.playing) { endDub(); tape.stop(); }   // another one, or another place
   morph.cancel(); clearInterval(crossing); incoming = null; autopilot.drop();
   if (hand.held) porthold.free();
+  const { take } = first;
   asking = false; scenes.current = surface.scene = -1; scenes.guest = { name: info.name, about: '', values: take.values, drums: take.drums };
-  current = info.id; tape.start(take, at); audio.replay(take, tape.run, at, store.get('master'));
+  current = id; heard = info; playing = list && { list, known: new Set(parts.map((p) => p.key)) };
+  tape.start(take, at, first.key); audio.replay(parts, tape.run, at, first.key, store.get('master'));
   refresh();
 }
 /** The sound stays where the take has brought it, and is the player's again. */
 function stopReplay() {
   asked++;
   if (!tape.playing) return;
-  tape.stop(); audio.replay(null);
+  endDub(); tape.stop(); audio.replay(null); playing = heard = null;
   settings = store.settings(); send(); if (!hand.busy && (hand.x || hand.y)) porthold.free();   // the lean of the take fades away
   requestDraw();
 }
+/** Asked by the player. In the silence between two takes, nothing must come back. */
+function endReplay() { const silent = tape.playing && tape.state === 'silent'; stopReplay(); if (silent) void setPower(false); }
 $('replay').addEventListener('click', () => void toggleReplay());
+
+/** The take after the one that is heard. */
+function following() { const items = playing ? shelf.items(playing.list) : []; return items[items.findIndex((x) => x.item.key === tape.part) + 1] ?? null; }
+function replaySays() {
+  if (!tape.playing) return '';
+  if (!playing) return tape.dubbing ? 'What you touch replaces what the take did, in a copy' : '';
+  const items = shelf.items(playing.list), i = items.findIndex((x) => x.item.key === tape.part), next = following()?.info.name, name = heard?.name ?? '';
+  if (tape.state === 'due') return 'It comes in with the bar';
+  if (tape.state === 'cross') return `${name} comes in`;
+  if (tape.state === 'wait') return `The last sound of ${name} holds. Next brings ${next}`;
+  if (tape.state === 'silent') return `Silence. Next brings ${next}`;
+  return `${playing.list.name}, ${i + 1} of ${items.length}.${next ? ` Then ${next}` : ''}`;
+}
+/** A playlist edited while it plays: the audio thread gets the new order, and the takes it does not have. */
+let relays = 0;
+async function relay(list: List) {
+  if (playing?.list.id !== list.id) return;
+  const mine = ++relays, { run } = tape, parts = await shelf.parts(list);
+  if (mine !== relays || !tape.playing || tape.run !== run || !playing) return;
+  const { known } = playing; playing.list = list;
+  audio.parts(parts.map(({ take, ...p }) => (known.has(p.key) ? p : { ...p, take }))); playing.known = new Set(parts.map((p) => p.key));
+  requestDraw();
+}
+function next() { if (tape.playing && following()) audio.next(); }
+$('next').addEventListener('click', next);
+
+/** What has left the take goes back to it, softly. */
+function giveBack(ids?: string[]) { if (!tape.playing) return; tape.back(ids); audio.back(ids); requestDraw(); }
+$('return').addEventListener('click', () => giveBack());
+
+function toggleOverdub() {
+  if (!tape.playing || playing) return;
+  if (tape.dubbing) return endDub();
+  under = { take: tape.take!, name: heard!.name }; tape.dubbing = true; audio.dub(true); requestDraw();
+}
+function endDub() { if (tape.dubbing) { tape.dubbing = false; audio.dub(false); requestDraw(); } }
+/** The take itself is never changed: what was done over it goes into a copy, which Replay plays next. */
+function keepDub(log: Log) {
+  if (!under) return;
+  const { take, name } = under; under = null;
+  if (!log.notes.some((n) => n.set?.length || n.drums || n.hand)) return library.say('Nothing was touched: no copy was made');
+  const info = library.add(name, Date.now(), overdub(take, log)); current = info.id; library.list(); library.say(`${info.name} holds what you have just played`);
+}
+$('overdub').addEventListener('click', toggleOverdub);
 addEventListener('beforeunload', (e) => { if (recording) e.preventDefault(); });
 
 // ---- Full screen ------------------------------------------------------------------------------------------------
@@ -565,6 +638,9 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyB') tap();
   else if (e.code === 'KeyR') void toggleRecording();
   else if (e.code === 'KeyL') void toggleReplay();
+  else if (e.code === 'KeyN') next();
+  else if (e.code === 'KeyO') toggleOverdub();
+  else if (e.code === 'KeyC') giveBack();
   else if (e.code === 'KeyP') toggleAutopilot();
   else if (e.code === 'KeyX') toggleFull();
   else if (e.key === 'Escape' && library.open) library.show(false);

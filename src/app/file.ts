@@ -2,22 +2,28 @@
 import { VOICES } from '../engine/settings.ts';
 import { valid } from './drums.ts';
 import { EDITION, params } from './params.ts';
-import type { Gesture, Take } from './reel.ts';
+import type { Gesture, Pass, Take } from './reel.ts';
 import { tidy } from './share.ts';
 
 /** Raise it when the layout of the file changes, and keep reading the former ones. */
 const FORMAT = 1;
 const MOST = 2e8, LONGEST = 24 * 3600, TAKES = 200;   // characters once opened, seconds, takes
 export interface Entry { name: string; date: number; take: Take }
+/** A playlist, whose takes are in the same file: `take` is their rank. */
+export interface Setlist { name: string; hold: number; items: { take: number; pass: Pass; seconds: number }[] }
+export const PASSES: readonly Pass[] = ['morph', 'wait', 'stop'];
+/** Longest crossing or fade, and longest wait in a sound file, in seconds. */
+export const MOST_SECONDS = 180;
 
-export const write = (takes: Entry[]): Promise<Blob> => squeeze(JSON.stringify({ bourdon: FORMAT, takes }));
+/** A Bourdon that knows no playlist still finds the takes. */
+export const write = (takes: Entry[], lists: Setlist[] = []): Promise<Blob> => squeeze(JSON.stringify({ bourdon: FORMAT, takes, ...(lists.length && { lists }) }));
 async function squeeze(text: string) { return new Blob([await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()], { type: 'application/octet-stream' }); }
 
-/** The takes of a file. Throws an error that can be shown. */
-export async function read(file: Blob): Promise<Entry[]> {
+/** The takes and the playlists of a file. Throws an error that can be shown. */
+export async function read(file: Blob): Promise<{ takes: Entry[]; lists: Setlist[] }> {
   const damaged = () => new Error('This file is damaged, or is not a Bourdon file');
   if (file.size > MOST / 4) throw new Error('This file is too large');
-  let x: { bourdon?: unknown; takes?: unknown };
+  let x: { bourdon?: unknown; takes?: unknown; lists?: unknown };
   const parts: string[] = []; let size = 0;
   const reader = file.stream().pipeThrough(new DecompressionStream('gzip')).pipeThrough(new TextDecoderStream()).getReader();
   for (;;) {
@@ -30,12 +36,21 @@ export async function read(file: Blob): Promise<Entry[]> {
   if (!x || typeof x !== 'object' || typeof x.bourdon !== 'number') throw damaged();
   if (x.bourdon > FORMAT) throw new Error('This file comes from a newer Bourdon. Reload the page');
   if (!Array.isArray(x.takes) || !x.takes.length || x.takes.length > TAKES) throw damaged();
-  return x.takes.map((e: Partial<Entry> | null) => {
+  const takes = x.takes.map((e: Partial<Entry> | null): Entry => {
     if ((e?.take as Partial<Take> | undefined)?.edition as number > EDITION) throw new Error('This file comes from a newer Bourdon. Reload the page');
     const take = sound(e?.take);
     if (!take) throw damaged();
     return { name: tidy(typeof e!.name === 'string' ? e!.name : ''), date: within(e!.date, 0, 8e15) ? e!.date as number : 0, take };
   });
+  if (x.lists !== undefined && (!Array.isArray(x.lists) || x.lists.length > TAKES)) throw damaged();
+  const lists = ((x.lists ?? []) as (Partial<Setlist> | null)[]).map((l): Setlist => {
+    if (!l || !within(l.hold, 0, MOST_SECONDS) || !Array.isArray(l.items) || l.items.length > TAKES) throw damaged();
+    return { name: tidy(typeof l.name === 'string' ? l.name : ''), hold: l.hold, items: l.items.map((i) => {
+      if (!i || !Number.isInteger(i.take) || !takes[i.take] || !PASSES.includes(i.pass) || !within(i.seconds, 1, MOST_SECONDS)) throw damaged();
+      return { take: i.take, pass: i.pass, seconds: i.seconds };
+    }) };
+  });
+  return { takes, lists };
 }
 
 const within = (x: unknown, lo: number, hi: number): x is number => typeof x === 'number' && x >= lo && x <= hi;

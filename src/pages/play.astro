@@ -78,6 +78,9 @@ const strips = [0, 1, 2, 3, 4, 5, 6, 7];
               <p data-midi class="max-w-[170px] text-right text-[15px] leading-tight text-ash" aria-live="polite"></p>
               <button type="button" id="record" class="rocker rocker-lacquer text-[15px]" aria-pressed="false" title="Records what you hear as a WAV file, and your gestures for Replay"><i style="width:69px;height:36px"></i><span id="record-text" class="tabular-nums">Record</span></button>
               <button type="button" id="replay" class="rocker rocker-sun text-[15px]" aria-pressed="false" title="Plays your last recording again on the instrument. Touch a control to take it back. Or the L key" hidden><i style="width:69px;height:36px"></i><span id="replay-text" class="tabular-nums">Replay</span></button>
+              <button type="button" id="return" class="rocker rocker-sky text-[15px]" aria-pressed="false" title="Lit when something has left the take for your hand: gives everything back to it, softly. Or the C key" hidden><i style="width:69px;height:36px"></i>Return</button>
+              <button type="button" id="overdub" class="rocker rocker-lacquer text-[15px]" aria-pressed="false" title="On: what you touch replaces what the take did, in a copy. Or the O key" hidden><i style="width:69px;height:36px"></i>Overdub</button>
+              <button type="button" id="next" class="rocker rocker-sun text-[15px]" aria-pressed="false" title="Brings in the next take of the playlist. Or the N key" hidden><i style="width:69px;height:36px"></i>Next</button>
               <button type="button" id="autopilot" class="rocker rocker-sky text-[15px]" aria-pressed="false" title="Lets the sound wander by itself, for hours. Morph sets its pace. Or the P key"><i style="width:69px;height:36px"></i>Autopilot</button>
               <button type="button" id="power" class="rocker rocker-lacquer text-[15px]" aria-pressed="false" title="Starts and stops the sound (space bar)"><i style="width:69px;height:36px"></i>Power</button>
             </div>
@@ -115,7 +118,7 @@ const strips = [0, 1, 2, 3, 4, 5, 6, 7];
           <Dial id="chance" narrow />
           <Dial id="tempo" />
           <button type="button" id="tap" class="page-key flex items-center gap-2 text-[15px]" title="Tap the beat here, or on the B key"><span id="beat" class="jewel jewel-amber h-4 w-4"></span>Tap</button>
-          <button type="button" id="tape-open" class="page-key text-[15px]" style="padding-inline:11px" data-tape title="Your recordings: play, rename, import and export them">Tape</button>
+          <button type="button" id="tape-open" class="page-key text-[15px]" style="padding-inline:11px" data-tape title="Your recordings and playlists: play, rename, import and export them">Tape</button>
           <button type="button" id="full" class="page-key grid place-items-center" style="padding-inline:11px" aria-pressed="false" aria-label="Full screen" title="Full screen, or the X key" hidden>
             <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="full-in" d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" /><path class="full-out" d="M7 3v4H3M17 7h-4V3M13 17v-4h4M3 13h4v4" /></svg>
           </button>
@@ -161,15 +164,22 @@ const strips = [0, 1, 2, 3, 4, 5, 6, 7];
     <section id="tape" class="panel" aria-labelledby="tape-title" hidden>
       <header>
         <h2 id="tape-title">Tape</h2>
-        <button type="button" id="tape-import" class="page-key" title="Adds the takes of a .bourdon file">Import</button>
+        <div class="tape-sides" role="group" aria-label="What is shown">
+          <button type="button" class="page-key" data-side="takes" aria-pressed="true">Takes</button>
+          <button type="button" class="page-key" data-side="lists" aria-pressed="false">Playlists</button>
+        </div>
+        <button type="button" id="tape-new" class="page-key" title="Takes in a row, for a whole set" hidden>New playlist</button>
+        <button type="button" id="tape-import" class="page-key" title="Adds the takes and the playlists of a .bourdon file">Import</button>
         <button type="button" id="tape-back" class="page-key">Back to the instrument</button>
         <input type="file" id="tape-file" multiple hidden />
       </header>
       <p id="tape-empty" hidden>Nothing here yet. Press Record on the instrument, and play: your gestures are kept here, in this browser only.</p>
+      <p id="tape-none" hidden>No playlist yet. A playlist plays takes one after the other. Each one melts into the next, waits for you, or stops.</p>
       <ul id="tape-list"></ul>
       <p class="tape-line"><span id="tape-says" role="status"></span> <button type="button" id="tape-undo" class="scene-text" hidden>Undo</button></p>
       <div id="tape-deck" class="walnut-bar" role="group" aria-label="The take that is playing" hidden>
         <button type="button" id="tape-stop" class="page-key">Stop</button>
+        <button type="button" id="tape-next" class="page-key" title="Brings in the next take of the playlist" hidden>Next</button>
         <span id="tape-name" class="tape-name"></span>
         <span id="tape-time" class="readout tabular-nums"></span>
         <input type="range" id="tape-at" min="0" max="1" step="0.1" value="0" aria-label="Where the take is" />
