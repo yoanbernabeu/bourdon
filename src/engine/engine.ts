@@ -2,6 +2,8 @@
 import { Beats } from './beats.ts';
 import { CHUNK, Ramp, TAU, clamp, follow } from './dsp.ts';
 import { Centre, Drive, Echo, Limiter, Sheen, Space } from './effects.ts';
+import type { Key } from './keys.ts';
+import { Skanks } from './skanks.ts';
 import { VOICES, type NoteStep, type EngineSettings, type Meters } from './settings.ts';
 import { Voice, type Buses } from './voice.ts';
 
@@ -10,7 +12,7 @@ const MAX_BLOCK = 2048;
 export class Engine {
   private sr: number;
   private settings: EngineSettings | null = null;
-  private voices: Voice[]; private beats: Beats; private drive = new Drive(); private sheen = new Sheen();
+  private voices: Voice[]; private beats: Beats; private skanks: Skanks; private drive = new Drive(); private sheen = new Sheen();
   private echo: Echo; private space: Space; private limiter: Limiter;
   private bus: Buses;
   private master = 0; private echoLevel = 0; private spaceLevel = 0; private bloom = 0;
@@ -22,7 +24,7 @@ export class Engine {
   constructor(sampleRate: number) {
     this.sr = sampleRate;
     this.voices = Array.from({ length: VOICES }, (_, i) => new Voice(sampleRate, i));
-    this.beats = new Beats(sampleRate);
+    this.beats = new Beats(sampleRate); this.skanks = new Skanks(sampleRate);
     this.echo = new Echo(sampleRate); this.space = new Space(sampleRate); this.limiter = new Limiter(sampleRate);
     const b = () => new Float32Array(MAX_BLOCK);
     this.bus = { dryL: b(), dryR: b(), echoL: b(), echoR: b(), spaceL: b(), spaceR: b() };
@@ -31,8 +33,12 @@ export class Engine {
   set(settings: EngineSettings) {
     const old = this.settings?.beats, now = settings.beats;   // compared here, so that the shortest tap still strikes
     [now.sub, ...now.hits].forEach((b, i) => { if (b.hit && !(i ? old?.hits[i - 1] : old?.sub)?.hit) this.beats.hit(i); });
+    settings.skanks.stabs.forEach((x, i) => { if (x.hit && !this.settings?.skanks.stabs[i]!.hit) this.skanks.hit(i); });
+    if (settings.skanks.spring.crash && !this.settings?.skanks.spring.crash) this.skanks.crash();
     this.settings = settings;
   }
+  /** The recorded piano, at the rate of this engine. */
+  load(piano: Key[]) { this.skanks.load(piano); }
   private slot = -1; private centre = new Centre();
   private turns = new Float64Array(VOICES); private moves = new Float64Array(VOICES);
   /** The movement of each voice goes round by itself, or with the rhythm. The voices never start from the same place. */
@@ -61,7 +67,7 @@ export class Engine {
       const n = Math.min(CHUNK, frames - at), dt = n / this.sr, quick = follow(dt, 0.03);
       if (this.panicking) {
         this.gate -= dt / 0.15;
-        if (this.gate <= 0) { for (const v of this.voices) v.shut(); this.beats.shut(); this.echo.clear(); this.space.clear(); this.panicking = false; }
+        if (this.gate <= 0) { for (const v of this.voices) v.shut(); this.beats.shut(); this.skanks.shut(); this.echo.clear(); this.space.clear(); this.panicking = false; }
       } else this.gate += this.playing ? dt / 2 : -dt / 0.6;
       this.gate = clamp(this.gate, 0, 1);
       this.bloom += ((s.space.bloom ? 1 : 0) - this.bloom) * follow(dt, 0.4);
@@ -71,6 +77,7 @@ export class Engine {
       for (let v = 0; v < VOICES; v++) this.voices[v]!.render(s.voices[v]!, glide, s.drift, s.fade, this.bloom, s.cross, this.voices[(v + VOICES - 1) % VOICES]!.tap, bus, at, n, step?.shift ?? 0, this.turn(v, s.voices[v]!.rate, s.voices[v]!.cycle, dt, position));
       this.centre.process(bus.dryL, bus.dryR, at, n, this.sr);
       this.beats.render(s.beats, glide, s.fade, bus, at, n);
+      this.skanks.render(s.skanks, s.beats.chance, this.beats.shift, this.beats, bus, at, n);   // after the pulse, which carves the drones only
       this.echo.process(bus.echoL, bus.echoR, at, n, s.echo);
       this.space.process(bus.spaceL, bus.spaceR, at, n, s.space);
 
@@ -101,8 +108,8 @@ export class Engine {
 
   /** Levels since the last call. */
   meters(): Meters {
-    const m = { voices: this.voices.map((v) => v.meter * this.gate), moves: Array.from(this.moves), echo: this.echoMeter * this.gate, space: this.spaceMeter * this.gate, peak: this.peak, beats: Array.from(this.beats.meters, (x) => x * this.gate), pulse: this.beats.pushed * this.gate, beat: (this.beats.position / 4) % 1, position: this.beats.position, note: this.slot };
-    this.peak = 0; this.beats.meters.fill(0);
+    const m = { voices: this.voices.map((v) => v.meter * this.gate), moves: Array.from(this.moves), echo: this.echoMeter * this.gate, space: this.spaceMeter * this.gate, peak: this.peak, beats: Array.from(this.beats.meters, (x) => x * this.gate), skanks: Array.from(this.skanks.meters, (x) => x * this.gate), dub: this.skanks.dub * this.gate, spring: this.skanks.sprung * this.gate, pulse: this.beats.pushed * this.gate, beat: (this.beats.position / 4) % 1, position: this.beats.position, note: this.slot };
+    this.peak = 0; this.beats.meters.fill(0); this.skanks.meters.fill(0);
     return m;
   }
 }

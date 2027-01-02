@@ -10,6 +10,7 @@ export function loud(source: number) {
       for (const v of s.voices) Object.assign(v, { source, level: 1, color: 1, body: 1, space: 1, echo: 1 });
       s.drive = 1; s.beats.sub.level = 1; s.beats.sub.tone = 1;
       for (const h of s.beats.hits) Object.assign(h, { level: 1, every: 1, decay: 1, tone: 1 });
+      for (const k of s.skanks.stabs) Object.assign(k, { level: 1, tone: 1, echo: 1, rhythm: 10, mod: 1 + (source % 5), rate: 12, depth: 1 }); s.skanks.length = 3; Object.assign(s.skanks.echo, { level: 1, feedback: 1.05, tone: 9000 }); Object.assign(s.skanks.spring, { level: 1, decay: 8, drip: 1, tone: 9000, crash: true });
       s.master = 1; s.echo.level = 1; s.echo.feedback = 1.05; Object.assign(s.space, { level: 1, shimmer: 1, decay: 60, tone: 12000 });
     });
     const { l, r } = run(40);

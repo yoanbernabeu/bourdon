@@ -14,7 +14,7 @@ export class Echo {
   }
   clear() { for (const l of this.lines) l.clear(); this.low.fill(0); this.high.fill(0); }
 
-  process(l: Float32Array, r: Float32Array, at: number, n: number, s: EngineSettings['echo']) {
+  process(l: Float32Array, r: Float32Array, at: number, n: number, s: EngineSettings['echo'], cut = 60) {
     const dt = n / this.sr;
     const target = Math.round(clamp(s.time * (s.double ? 0.5 : 1), 0.03, 3) * this.sr);
     this.input.to(s.hold ? 0 : 1, n);
@@ -26,7 +26,7 @@ export class Echo {
     if (this.delay[0] === 0) this.delay.fill(target);
     const slide = 1 - Math.exp(-1 / (0.25 * this.sr));
     const aim = [0, 0.31].map((p) => target + this.wow * (1 + Math.sin(TAU * (this.wowPhase + p))));   // the two sides waver apart
-    const lowA = 1 - Math.exp((-TAU * 60) / this.sr), highA = 1 - Math.exp((-TAU * s.tone) / this.sr);
+    const lowA = 1 - Math.exp((-TAU * cut) / this.sr), highA = 1 - Math.exp((-TAU * s.tone) / this.sr);
     for (let i = 0; i < n; i++) {
       const g = this.input.next(), fb = this.feedback.next(), hold = this.held.next();
       for (let c = 0; c < 2; c++) {

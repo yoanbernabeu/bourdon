@@ -375,7 +375,9 @@
   .front[data-view='console'] :is(.at-scenes, .at-view, .at-root, .at-room, .at-midi, #levels, #page-hint, .bar > [data-control], #tap, #full) { display: none !important; }
   .front[data-view='settings'] :is(.at-scenes, .at-view, #console, #levels, #page-hint, .page-keys) { display: none !important; }
 
-  .front .bar { padding: 6px 9px; }
+  .front .bar { padding: 6px 9px; flex-wrap: wrap; }
+  .front .page-keys { flex: 1 0 auto; max-width: 100%; }
+  #chords { margin: 0; } .front[data-view='settings'] #chords { display: none; }
   .page-keys { flex: 1; gap: 4px; }
   .page-keys .page-key { flex: 1 1 auto; height: 38px; padding: 0 2px !important; font-size: 14px; }
   .front[data-view='console'] .top { flex: none; grid-template-rows: auto; }
@@ -404,6 +406,7 @@
   #editor .lane > :last-child { grid-area: 1 / 5 / 2 / 9; width: auto; margin: 0; }
   #editor .lane > .cell { height: 36px; margin: 0; }
   #editor .lane > .cell:nth-child(8n + 6) { margin-left: 5px; }
+  .page-keys { display: grid; grid-template-columns: repeat(4, 1fr); } .page-keys .page-key { height: 32px; }
   #editor h2 + .text-ash { display: none; }
   .at-room > div:last-child { flex: 1 0 100%; flex-direction: row; justify-content: space-between; margin: 6px 0 0; padding: 0 12px; }
 }

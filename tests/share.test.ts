@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { STARTER } from '../src/engine/patterns.ts';
 import { EDITION, params } from '../src/app/params.ts';
 import { FACTORY, Scenes } from '../src/app/scenes.ts';
-import { decode, encode, former, table } from '../src/app/share.ts';
+import { decode, encode, former, second, table, third } from '../src/app/share.ts';
 
 test('a scene goes through a link and comes back the same', (t) => {
   for (const s of FACTORY) {
@@ -22,7 +22,9 @@ test('a damaged link is refused', () => {
 });
 const print = (x: typeof table) => createHash('sha256').update(x.map((x) => `${x.id}:${x.top}`).join()).digest('hex').slice(0, 16);
 test('links already sent stay readable: when this fails, raise EDITION and keep the former table', () => {
-  assert.equal(print(former), 'c5cd2849164c5c61'); assert.equal(print(table), '7bec6631de4768d9');
+  assert.equal(print(former), 'c5cd2849164c5c61'); assert.equal(print(second), '7bec6631de4768d9'); assert.equal(print(third), '8d1a8784ea5e2e76'); assert.equal(print(table), 'be7455a04ee4a5fe');
+  const steppa = decode('AwZTdGVwcGF9VhSzNmYHUEQAEzUwqAAeahRgAmZCJpyZpM0NRgAGVozLM7_wiapMyTMFOgABlaADMzMyqNpwAEzY97MwTWXCzMZmqs6EABMwZpAADr5meZv_6ta4ZmTMHAQADHozMIAAAAczAABjGMcXM4zIT1rMw2ZTNgM1szDZkzNkzZmdmSmZTNLM3mZGaAAGjMQAAADczJmAAEgAZmJ6wZmzMDAABIQyogBQcKC7sZoAAzN0WMyWqmZ7IzPUiMyRWqIilikFCkUBSCgFCYpBQpFAUgoBQmUikUikcApAACkEoAUgABSCUAAHJxOJxOE4nE43CcTicThOJxONwO5A')!;   // sent before the Dub page
+  assert.equal(steppa.name, 'Steppa'); assert.ok(Math.abs(steppa.values['k1.level']! - 0.85) < 1e-3); assert.equal(steppa.values['dub.time'], undefined);
   const old = decode('AQhEZWVwIHNlYawFwpmWZgUSWAAmYIFgAD1yZvMzM1LGJAATMCPpmSTdmbmbMwJjrmZJmCnQAA3TGZzN_-VG35mEzI7_mYVgcz5m__pobYACZqPO5mHr2Z____la2MAEAAcBAAISwAAAAAABnMAAGMYxgWZgAgPW5nBM2ZmBM1_8Fmf_2TNZmAkIZUQAoOFAIimaAAszaXDDLVMztczNcvsyorVcTSwAAHAADgABwAA9IAAAAApAAAAAAOAI')!;   // sent when there were four sources
   assert.equal(old.name, 'Deep sea');
   assert.deepEqual([1, 2, 3, 4, 5, 6].map((i) => { const p = params.get(`v${i}.source`)!; return p.text(p.plain(old.values[p.id]!)); }), ['Organ', 'Saw', 'Air', 'Air', 'Organ', 'Organ']);

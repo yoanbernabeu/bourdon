@@ -19,7 +19,7 @@ Le geste de base est le fader, pas la note. Le temps se compte en secondes et en
 | Support ✅ | **App web**, pas de plugin MPC |
 | Stack ✅ | **Astro, TypeScript, Tailwind** ; Web Audio (AudioWorklet) et Web MIDI ; ni React ni Vue ; aucun serveur |
 | Look ✅ | **Rétro-futuriste**, dans l'esprit du Minimoog et du Solar 42 |
-| Source sonore ✅ | **Synthèse pure** |
+| Source sonore ✅ | **Synthèse pure**, sauf le piano des skanks, enregistré (02/01/2027) |
 | Console ✅ | **6 voix + 2 tranches d'effets** (7 = echo, 8 = space) |
 | Usage ✅ | **Performance autonome** : aucune note tenue, aucune séquence |
 | Harmonie ✅ | **Une fondamentale commune + un intervalle par voix** |
@@ -95,7 +95,7 @@ FOLD et VOWEL gardent le niveau de la voix. Les six voix partent décalées. **S
 
 ### 4.3 Console : tranches 7 et 8 (effets)
 
-Elles gardent les mêmes fonctions sur les six pages.
+Elles gardent les mêmes fonctions sur toutes les pages, sauf SKANK et DUB, où elles pilotent l'écho et le ressort des skanks (§ 4.12).
 
 | Contrôle | 7 — ECHO | 8 — SPACE |
 |---|---|---|
@@ -108,9 +108,9 @@ Elles gardent les mêmes fonctions sur les six pages.
 
 ### 4.4 Navigation et sécurité
 
-- **BANK RIGHT** : page suivante (PLAY → TUNE → SOUND → MOVE → KIT → PATTERN). **BANK LEFT** : retour à PLAY.
+- **BANK RIGHT** : page suivante (PLAY → TUNE → SOUND → MOVE → KIT → PATTERN → SKANK → DUB). **BANK LEFT** : retour à PLAY.
 - **BANK LEFT + BANK RIGHT** : **PANIC**, fondu court vers le silence, effets vidés, voix en MUTE. À l'écran : le bouton Silence.
-- **LED** : MUTE allumée = voix qu'on n'entend pas ; REC ARM allumée = geste en cours ; BANK gauche, droite ou les deux = page PLAY, TUNE ou SOUND ; l'une puis l'autre = MOVE ; aucune = KIT ; les deux qui clignotent = PATTERN.
+- **LED** : MUTE allumée = voix qu'on n'entend pas ; REC ARM allumée = geste en cours ; BANK gauche, droite ou les deux = page PLAY, TUNE ou SOUND ; l'une puis l'autre = MOVE ; aucune = KIT ; les deux qui clignotent = PATTERN ; la gauche seule qui clignote = SKANK ; la droite seule qui clignote = DUB.
 - **Rattrapage des potards** : après un changement de page, un potard n'agit qu'une fois revenu à la valeur en cours. Aucun saut de son.
 - **Fader master** : niveau général, suivi d'un limiteur de sécurité toujours actif.
 
@@ -164,7 +164,7 @@ Elles gardent les mêmes fonctions sur les six pages.
 - **CHANCE** : saute des frappes de tom, metal et noise, et varie leur force. Le sub et le kick tiennent toujours le temps. À 0 par défaut.
 - **DRIVE** : saturation de tout le mélange, à côté de DRIFT et FADE.
 - **Par défaut** : ambiance rituelle à 56 BPM, faders à zéro.
-- **Retour au drone** (décision du 31/12/2026) : les styles (REGGAE, STEPPA, TECHNO…), la page SKANK, le piano, la guitare, les cuivres et les enregistrements réels sont retirés. Ils éloignaient Bourdon de la drone music. La version complète est gardée dans `archive/`.
+- **Retour au drone** (décision du 31/12/2026) : les styles (REGGAE, STEPPA, TECHNO…), la page SKANK, le piano, la guitare, les cuivres et les enregistrements réels sont retirés. Ils éloignaient Bourdon de la drone music. La version complète est gardée dans `archive/`. Une page SKANK, toute différente, est revenue le 02/01/2027 (§ 4.12).
 - **Le tempo appartient à qui joue** : seule la première scène lancée après POWER règle le tempo. Ensuite, une scène garde le tempo en cours et y recale l'écho. Seuls TEMPO et TAP le changent.
 - **Percussions** : un seul jeu, entièrement calculé. PUNCH et TONE bas donnent le cœur, la peau et la vapeur ; hauts, un kick, un bois sur le cercle et un charley, calculés à l'allumage avec trois prises par son.
 - **Vu-mètres** : une colonne de lampes à côté de chaque fader (14 lampes de 3 dB, la 13e et la 14e en rouge) et une plus fine pour MASTER. Elle suit la page affichée : voix ou percussions. Sur PULSE, qui ne fait pas de son, elle montre de combien les drones sont repoussés.
@@ -176,7 +176,7 @@ Elles gardent les mêmes fonctions sur les six pages.
 
 ### 4.8 Écran
 
-- **Un seul écran, miroir de la console**, entièrement jouable à la souris et au clavier.
+- **Un seul écran, miroir de la console**, entièrement jouable à la souris et au clavier. La **barre d'espace** lance et coupe le son.
 - **Hublot central** : un anneau par voix. Ses vagues suivent la note (deux fois plus à l'octave), et ses deux brins glissent l'un sur l'autre à la vitesse réelle du battement. La reverb est la lueur du soleil, l'echo ses ondes.
 - **Repère bleu** sur un potard : position physique d'un contrôle MIDImix qui n'a pas encore rejoint la valeur.
 - **Le hublot est un pavé tactile**, à la souris comme au doigt : vers le haut le son s'ouvre, vers le bas il se ferme ; à droite il part au loin (reverb, echo), à gauche il se rapproche. On lâche : il revient doucement où il était. Un double-clic (ou double tap) garde le son à cet endroit, marqué par un anneau ; on peut alors le faire glisser, et un autre double-clic, ou Échap, le relâche. Rien n'est écrit dans les réglages (`src/app/pad.ts`).
@@ -219,6 +219,26 @@ Huit sessions prêtes à jouer, que l'on peut remplacer par les siennes.
 ### 4.11 Enregistrement ✅
 
 Bouton RECORD ou touche R : tout ce qu'on entend, en WAV 24 bits stéréo, téléchargé à l'arrêt. Environ 1 Go par heure, 4 h au plus. Couper POWER termine l'enregistrement avec son fondu.
+
+### 4.12 Skanks ✅
+
+Page **SKANK** (demandée le 02/01/2027), pour mêler le dub steppa de sound system à la drone music. Six sons frappent le même accord (`src/engine/skanks.ts`, `src/engine/keys.ts`), à zéro par défaut.
+
+| Tranche | Son |
+|---|---|
+| 1. **PIANO** | Vrai piano à queue, frappé fort et coupé net, dans l'esprit d'O.B.F ou d'Alpha & Omega. Treize notes du Salamander Grand Piano V3 (Alexander Holm, CC BY 3.0, à créditer), 0,4 Mo, préparées par `art/piano.mjs`. C'est le seul son enregistré de Bourdon ; un piano calculé le remplace tant qu'il n'est pas chargé |
+| 2. **ORGAN** | Type Hammond : tirettes, percussion, clic des contacts, et une cabine Leslie : pavillon et tambour tournent sans arrêt, chacun à sa vitesse. Aucune saturation |
+| 3. **RAZOR** | Pile de dents de scie, coupée net |
+| 4. **SQUARE** | Petit clavier des années 80, creux et sec |
+| 5. **ACID** | Le filtre fait tout |
+| 6. **DUB CHORD** | Plus doux, fait pour l'écho |
+
+- **Potards** : **RHYTHM**, **TONE**, **ECHO**. TONE ouvre le filtre sur toute sa course et creuse sa modulation à chaque coup ; il dose aussi le mordant du piano (haut-médium) et la vitesse de la Leslie, du tournoiement lent au trémolo. Fader, MUTE et SOLO comme ailleurs. **REC ARM = THROW** : un coup entier dans l'écho, même en MUTE.
+- **RHYTHM**, du plus rare au plus serré : LONE, CALL, BACKBEAT, DOUBLE, TUMBLE, 3 3 2, OFFBEAT, BUBBLE, SKA, GALLOP, RUN. À 140 BPM, le skank steppa est BACKBEAT. **BUBBLE** est une pompe simple, jouée une octave plus bas.
+- **CHORD** et **LENGTH**, dans la barre en bois : FIFTH, MINOR, MINOR 7, MINOR 9, SUS 4, MAJOR ; de la coupe sèche à l'accord tenu. L'accord part de la fondamentale, dans la justesse des drones, et suit leurs notes.
+- Page **DUB** (8ᵉ page, `src/engine/dub.ts`, 02/01/2027) : pour chaque skank, **MOD** (OFF, PHASER, FLANGER, CHORUS, PAN, WAH), **RATE** et **DEPTH**. La modulation tourne aussi entre les coups.
+- Sur les pages SKANK et DUB, les tranches 7 et 8 pilotent l'écho et le ressort **propres aux skanks** ; ailleurs, l'écho et la réverbe des drones. **DUB ECHO** : TIME calé sur le tempo (1/4 à 2 temps), REPEATS (jusqu'à l'auto-oscillation), TONE, HOLD, DOUBLE. **SPRING** : DECAY, DRIP (le claquement des spires), TONE, MUTE, CRASH (un coup sur le bac). Les répétitions de l'écho retombent un peu dans le ressort.
+- PULSE ne hache pas les skanks, CHANCE n'enlève que les coups légers, et le hublot joue sur leur TONE et leur ECHO. Ils font partie des scènes et des liens ; les liens déjà envoyés restent lisibles. Les scènes d'usine les éteignent, AUTOPILOT n'y touche pas.
 
 ## 5. Exigences
 

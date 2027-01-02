@@ -35,7 +35,7 @@ export const app = (site: URL) => ({
   applicationCategory: 'MultimediaApplication', applicationSubCategory: 'Drone synthesizer', operatingSystem: 'Any', browserRequirements: 'Requires JavaScript and Web Audio. MIDI control requires Chrome or Edge.',
   author: MAKER, inLanguage: 'en', isAccessibleForFree: true, offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' },
   image: new URL('/preview.jpg', site).href, screenshot: new URL('/preview-play.jpg', site).href,
-  featureList: ['Six drone voices with eight sound sources: saw, organ, string, air, bowl, reed, choir and hum', 'Pure or equal tuning, with adjustable beating between voices', 'Eight scenes that cross into each other over up to three minutes', 'Autopilot that evolves the sound by itself', 'Echo, reverb with freeze and shimmer, drums and sub bass', 'WAV recording, 24-bit stereo', 'Scenes shared as links, with no upload', 'Akai MIDImix control with its factory settings'],
+  featureList: ['Six drone voices with eight sound sources: saw, organ, string, air, bowl, reed, choir and hum', 'Pure or equal tuning, with adjustable beating between voices', 'Eight scenes that cross into each other over up to three minutes', 'Autopilot that evolves the sound by itself', 'Echo, reverb with freeze and shimmer, drums and sub bass', 'Six skank stabs for dub, from a grand piano to a tonewheel organ with its turning cabinet, struck in time and thrown into the echo', 'WAV recording, 24-bit stereo', 'Scenes shared as links, with no upload', 'Akai MIDImix control with its factory settings'],
 });
 
 /** The same in plain text, for language models: /llms.txt. */
@@ -43,7 +43,7 @@ export const plain = (site: URL) => `# Bourdon
 
 > ${ABOUT}
 
-Bourdon is a web instrument for drone music, played live: the sound is computed on the visitor's device, nothing is a recording. It runs in a browser on a computer or a phone.
+Bourdon is a web instrument for drone music, played live: the sound is computed on the visitor's device, and the only recording in it is the piano of the skanks (Salamander Grand Piano V3 by Alexander Holm, CC BY 3.0). It runs in a browser on a computer or a phone.
 
 ## Pages
 

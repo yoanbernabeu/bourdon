@@ -5,11 +5,13 @@ import { params, upgrade } from './params.ts';
 import { ids, type Scene } from './scenes.ts';
 
 /** Raise it when `table` changes, and keep the former table to read the links already sent. */
-const EDITION = 2;
+const EDITION = 4;
 /** What a link holds, in order: the setting, and the bits it takes. A choice is written exactly, a sweep in 4096 steps. */
 export const table = ids.map((id) => { const { steps } = params.get(id)!; return { id, top: steps ? steps - 1 : 4095, bits: steps ? Math.ceil(Math.log2(steps)) : 12 }; });
-/** Links of the first days knew four sources. */
-export const former = table.map((x) => (x.id.endsWith('.source') ? { ...x, top: 3, bits: 2 } : x));
+/** Links sent before the Dub page came, then before the Skank page, then those of the first days, which knew four sources. */
+export const third = table.filter((x) => !/^(k\d\.(mod|rate|depth)$|dub\.|spring\.)/.test(x.id));
+export const second = third.filter((x) => !/^(k\d\.|chord)/.test(x.id));
+export const former = second.map((x) => (x.id.endsWith('.source') ? { ...x, top: 3, bits: 2 } : x));
 
 class Writer {
   bytes: number[] = []; private n = 0;
@@ -49,9 +51,9 @@ export function decode(text: string): Scene | null {
     if (all.length < 4 || sum(bytes) !== (all.at(-2)! << 8 | all.at(-1)!)) return null;
     const r = new Reader(bytes);
     const edition = r.take(8);
-    if (edition !== 1 && edition !== EDITION) return null;
+    if (edition < 1 || edition > EDITION) return null;
     const name = tidy(new TextDecoder().decode(Uint8Array.from({ length: r.take(8) }, () => r.take(8))));
-    const read = Object.fromEntries((edition === 1 ? former : table).map(({ id, top, bits }) => [id, Math.min(1, r.take(bits) / top)]));
+    const read = Object.fromEntries((edition === 1 ? former : edition === 2 ? second : edition === 3 ? third : table).map(({ id, top, bits }) => [id, Math.min(1, r.take(bits) / top)]));
     const values = (edition === 1 ? upgrade(read, 4) : read) as Record<string, number>;
     const lines = Object.fromEntries(LANES.map((lane) => {
       const bars: string[] = [];

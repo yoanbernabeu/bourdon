@@ -1,6 +1,8 @@
 // Every control of the instrument: its range, its text, its default. Values are stored as 0..1 positions.
 import { Drums } from './drums.ts';
-import { MOVES, SOURCES, VOICES, type EngineSettings, type HitSettings } from '../engine/settings.ts';
+import { MODS } from '../engine/dub.ts';
+import { FIGURES } from '../engine/patterns.ts';
+import { MOVES, SOURCES, STABS, VOICES, type EngineSettings, type HitSettings } from '../engine/settings.ts';
 
 export interface Param {
   id: string;
@@ -61,6 +63,16 @@ function first(values: Record<string, unknown>) {
 /** Strips 1 to 6 of the Kit page. */
 export const BEATS = ['Sub', 'Kick', 'Tom', 'Metal', 'Noise', 'Pulse'] as const;
 export const b = (strip: number, name: string) => `b${strip + 1}.${name}`;
+
+/** Strips 1 to 6 of the Skank page, and the chords they strike: pure ratios, then tempered semitones. */
+export const k = (strip: number, name: string) => `k${strip + 1}.${name}`;
+export const CHORDS: readonly (readonly [name: string, pure: number[], equal: number[]])[] = [
+  ['Fifth', [1, 3 / 2], [0, 7]], ['Minor', [1, 6 / 5, 3 / 2], [0, 3, 7]], ['Minor 7', [1, 6 / 5, 3 / 2, 9 / 5], [0, 3, 7, 10]],
+  ['Minor 9', [6 / 5, 3 / 2, 9 / 5, 9 / 4], [3, 7, 10, 14]], ['Sus 4', [1, 4 / 3, 3 / 2], [0, 5, 7]], ['Major', [1, 5 / 4, 3 / 2], [0, 4, 7]],
+];
+
+/** Times of the echo of the skanks, in sixteenths. */
+export const DUB_TIMES: readonly (readonly [number, string])[] = [[1, '1/4 beat'], [2, '1/2 beat'], [3, '3/4 beat'], [4, '1 beat'], [6, '1½ beats'], [8, '2 beats']];
 
 /** The notes the drones move to, in turn: semitones above the root, and length in beats. */
 export const SLOTS = 8;
@@ -127,6 +139,24 @@ every(2, 12); amount('b3.tone', 'Tone', 0.3); amount('b3.decay', 'Decay', 0.6);
 every(3, 28); amount('b4.tone', 'Tone', 0.15); amount('b4.decay', 'Decay', 0.75);
 every(4, 6); amount('b5.tone', 'Tone', 0.7); amount('b5.decay', 'Decay', 0.35);
 every(5, 8); amount('b6.shape', 'Shape', 0.3); amount('b6.duck', 'Duck', 0.4);
+// Each stab waits with a rhythm of its own, so that two faders up already answer each other.
+STABS.forEach((_, i) => {
+  amount(k(i, 'level'), 'Level', 0);
+  choice(k(i, 'rhythm'), 'Rhythm', FIGURES.map((x) => x[0]), FIGURES.findIndex((x) => x[0] === ['Backbeat', 'Bubble', 'Offbeat', 'Double', 'Tumble', 'Lone'][i]));
+  amount(k(i, 'tone'), 'Tone', [0.6, 0.6, 0.55, 0.45, 0.5, 0.4][i]!);
+  amount(k(i, 'echo'), 'Echo', [0.3, 0.2, 0.25, 0.15, 0.4, 0.8][i]!);
+  flag(k(i, 'mute'), 'Mute'); flag(k(i, 'solo'), 'Solo'); flag(k(i, 'hit'), 'Throw', true);
+  choice(k(i, 'mod'), 'Mod', MODS, 0);
+  log(k(i, 'rate'), 'Rate', 0.05, 12, 0.35 * 1.17 ** i, (x) => (x < 1 ? secs(1 / x) : `${x.toFixed(1)} Hz`));
+  amount(k(i, 'depth'), 'Depth', 0.7);
+});
+// Their own echo, which keeps the beat, and their own spring.
+choice('dub.time', 'Time', DUB_TIMES.map((x) => x[1]), 2);
+curve('dub.repeats', 'Repeats', 1.05, 1, 0.55, pct); log('dub.tone', 'Tone', 400, 9000, 2400, hz); amount('dub.level', 'Level', 0.7);
+flag('dub.hold', 'Hold'); flag('dub.double', 'Double', true);
+log('spring.decay', 'Decay', 0.5, 8, 2.4, secs); amount('spring.drip', 'Drip', 0.6); log('spring.tone', 'Tone', 600, 9000, 4000, hz); amount('spring.level', 'Level', 0.4);
+flag('spring.mute', 'Mute'); flag('spring.crash', 'Crash', true);
+choice('chord', 'Chord', CHORDS.map((x) => x[0]), 1); amount('chord.length', 'Length', 0.5);
 flag('prog', 'Play the notes');
 // Down a third, up a fourth, and home again; the other slots wait.
 [[0, 4], [8, 4], [3, 2], [10, 2], [0, 0], [5, 0], [7, 0], [10, 0]].forEach(([note, beats], i) => {
@@ -208,9 +238,12 @@ export class Store {
     const solo = [0, 1, 2, 3, 4].some((i) => this.on(b(i, 'solo')));
     return !this.on(b(strip, 'mute')) && (!solo || strip === 5 || this.on(b(strip, 'solo')));
   }
-  /** Something is being heard in time: a strike or the pulse. */
+  /** Same rule again, within the six stabs. */
+  skankHeard(strip: number) { return !this.on(k(strip, 'mute')) && (!STABS.some((_, i) => this.on(k(i, 'solo'))) || this.on(k(strip, 'solo'))); }
+  /** Something is being heard in time: a strike, the pulse or a skank. */
   inTime() {
-    return [0, 1, 2, 3, 4, 5].some((i) => this.get(b(i, 'level')) > 0 && this.beatHeard(i) && (i > 0 || this.plain('b1.every') > 0));
+    return [0, 1, 2, 3, 4, 5].some((i) => this.get(b(i, 'level')) > 0 && this.beatHeard(i) && (i > 0 || this.plain('b1.every') > 0))
+      || STABS.some((_, i) => this.get(k(i, 'level')) > 0 && this.skankHeard(i));
   }
   heard(voice: number) {
     const solo = Array.from({ length: VOICES }, (_, i) => this.on(v(i, 'solo'))).some(Boolean);
@@ -243,6 +276,12 @@ export class Store {
           level: this.plain(b(i, 'level')), open: this.beatHeard(i), hit: this.on(b(i, 'hit')),
         })),
         pulse: { every: EVERY[this.plain('b6.every')]![0], offset: EVERY[this.plain('b6.every')]![2] ?? 0, shape: this.plain('b6.shape'), duck: this.plain('b6.duck'), depth: this.beatHeard(5) ? this.plain('b6.level') : 0, double: this.on('b6.hit') },
+      },
+      skanks: {
+        chord: CHORDS[this.plain('chord')]![this.on('equal') ? 2 : 1].map((x) => this.plain('root') + (this.on('equal') ? x : 12 * Math.log2(x))), length: 0.3 * 11 ** this.plain('chord.length'),
+        echo: { time: (15 * DUB_TIMES[this.plain('dub.time')]![0]) / this.plain('tempo'), feedback: this.plain('dub.repeats'), tone: this.plain('dub.tone'), level: this.plain('dub.level'), hold: this.on('dub.hold'), double: this.on('dub.double') },
+        spring: { decay: this.plain('spring.decay'), drip: this.plain('spring.drip'), tone: this.plain('spring.tone'), level: this.on('spring.mute') ? 0 : this.plain('spring.level'), crash: this.on('spring.crash') },
+        stabs: STABS.map((_, i) => ({ mod: this.plain(k(i, 'mod')), rate: this.plain(k(i, 'rate')), depth: this.plain(k(i, 'depth')), rhythm: this.plain(k(i, 'rhythm')), tone: this.plain(k(i, 'tone')), echo: this.plain(k(i, 'echo')), level: this.plain(k(i, 'level')), open: this.skankHeard(i), hit: this.on(k(i, 'hit')) })),
       },
       drive: this.plain('drive'), cross: this.plain('cross'),
       master: this.plain('master'), glide: this.plain('glide'), drift: this.plain('drift'), fade: this.plain('fade'),

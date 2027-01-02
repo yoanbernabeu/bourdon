@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fall, height, heights } from '../src/app/ladder.ts';
-import { KIT } from '../src/app/surface.ts';
+import { KIT, SKANK } from '../src/app/surface.ts';
 import type { EngineSettings } from '../src/engine/settings.ts';
 import { SR, cents, db, peak, rig, rms, solo } from './helpers.ts';
 
@@ -105,6 +105,6 @@ test('cross changes the timbre, not the level', (t) => {
 test('the ladders: the pulse shows its push, every page has nine', () => {
   const { engine, run } = rig((s) => { dry(s); Object.assign(s.beats.hits[0]!, { level: 1, every: 4 }); s.beats.pulse.depth = 1; });
   run(0.5); engine.meters(); run(2); const m = engine.meters();
-  for (const page of [0, KIT]) { const h = heights(m, page); assert.equal(h.length, 9); assert.ok(h.every((x) => x >= 0 && x <= 1)); }
+  for (const page of [0, KIT, SKANK]) { const h = heights(m, page); assert.equal(h.length, 9); assert.ok(h.every((x) => x >= 0 && x <= 1)); }
   assert.ok(heights(m, KIT)[1]! > 0.3); assert.equal(height(0), 0); assert.equal(height(1), 1); assert.equal(fall(1, 0, 10), 0); assert.equal(fall(0.2, 0.9, 0.1), 0.9);
 });

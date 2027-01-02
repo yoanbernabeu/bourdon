@@ -1,6 +1,6 @@
 // The listening post of the home page: the eight scenes, played by the real engine. Nothing here is kept or saved.
 import { STARTER } from '../engine/patterns.ts';
-import { VOICES, type Meters } from '../engine/settings.ts';
+import { STABS, VOICES, type Meters } from '../engine/settings.ts';
 import { Audio } from './audio.ts';
 import { PLAY, enter, prepare } from './handoff.ts';
 import { Needle, deflect } from './ladder.ts';
@@ -16,7 +16,7 @@ const keys = [...document.querySelectorAll<HTMLElement>('[data-listen]')], power
 const touch = matchMedia('(pointer: coarse)'), hand = new Hand(), coach = new Coach(touch, 0, () => draw());
 const store = new Store(), morph = new Morph(store), audio = new Audio(), needle = new Needle();
 let settings = store.settings(), on = false, current = 0, chosen = false, sending = false, crossing = 0, gone = false;
-let meters: Meters = { voices: Array(VOICES).fill(0), moves: Array(VOICES).fill(0), echo: 0, space: 0, peak: 0, beats: [0, 0, 0, 0, 0], pulse: 0, beat: 0.5, position: 0, note: -1 };
+let meters: Meters = { voices: Array(VOICES).fill(0), moves: Array(VOICES).fill(0), echo: 0, space: 0, peak: 0, beats: [0, 0, 0, 0, 0], skanks: STABS.map(() => 0), dub: 0, spring: 0, pulse: 0, beat: 0.5, position: 0, note: -1 };
 
 store.subscribe(() => {
   if (sending || gone) return;

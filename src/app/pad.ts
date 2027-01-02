@@ -22,7 +22,7 @@ export class Hand {
   }
   lean(s: EngineSettings): EngineSettings {
     if (!this.x && !this.y) return s;
-    return { ...s, voices: s.voices.map((v) => ({ ...v, color: clamp(v.color + 0.45 * this.y), space: clamp(v.space + 0.6 * this.x), echo: clamp(v.echo + 0.35 * this.x) })) };
+    return { ...s, voices: s.voices.map((v) => ({ ...v, color: clamp(v.color + 0.45 * this.y), space: clamp(v.space + 0.6 * this.x), echo: clamp(v.echo + 0.35 * this.x) })), skanks: { ...s.skanks, stabs: s.skanks.stabs.map((k) => ({ ...k, tone: clamp(k.tone + 0.45 * this.y), echo: clamp(k.echo + 0.6 * this.x) })) } };
   }
 }
 

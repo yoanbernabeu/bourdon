@@ -92,6 +92,8 @@ const ROOM = [0.12, 0.5, 0.4, 0.22];   // kick, tom, metal, noise: how much of e
 export class Beats {
   /** Sixteenths since the start. */
   position = 0;
+  /** Where the last chunk began, and whether it was the very first: for the skanks, which share this clock. */
+  before = 0; first = true;
   /** Set by the engine: how far the bass moves with the notes of the drones. The drums stay on the root. */
   shift = 0;
   /** Sub, kick, tom, metal, noise: loudest level since the display last asked. */
@@ -135,7 +137,8 @@ export class Beats {
   /** `out` holds the drones: they are carved first, then the rhythm is laid on top. */
   render(s: BeatSettings, glide: number, fade: number, out: Buses, at: number, n: number) {
     const dt = n / this.sr, sixteenth = 15 / s.tempo;
-    const before = this.position, now = (this.position = before + dt / sixteenth);
+    this.before = this.position; this.first = this.fresh;
+    const { before } = this, now = (this.position = before + dt / sixteenth);
     /** The character of the grid reached at this very moment, '.' for none. */
     const read = (lane: (typeof LANES)[number]) => (this.fresh || Math.floor(now) !== Math.floor(before) ? written(s.drums[lane], this.fresh ? 0 : Math.floor(now)) : '.');
     const due = (every: number, offset: number) => (this.fresh && !offset) || Math.floor((now - offset) / every) !== Math.floor((before - offset) / every);

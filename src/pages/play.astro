@@ -9,7 +9,7 @@ import Pattern from '../components/Pattern.astro';
 import Rocker from '../components/Rocker.astro';
 import name from '../assets/name.webp';
 import { PLAY_ABOUT, PLAY_TITLE, app } from '../app/about.ts';
-import { ROOTS } from '../app/params.ts';
+import { CHORDS, ROOTS } from '../app/params.ts';
 import { FACTORY } from '../app/scenes.ts';
 import { PAGES } from '../app/surface.ts';
 
@@ -78,7 +78,7 @@ const strips = [0, 1, 2, 3, 4, 5, 6, 7];
               <p data-midi class="max-w-[170px] text-right text-[15px] leading-tight text-ash" aria-live="polite"></p>
               <button type="button" id="record" class="rocker rocker-lacquer text-[15px]" aria-pressed="false" title="Records what you hear, as a WAV file"><i style="width:69px;height:36px"></i><span id="record-text" class="tabular-nums">Record</span></button>
               <button type="button" id="autopilot" class="rocker rocker-sky text-[15px]" aria-pressed="false" title="Lets the sound wander by itself, for hours. Morph sets its pace. Or the P key"><i style="width:69px;height:36px"></i>Autopilot</button>
-              <button type="button" id="power" class="rocker rocker-lacquer text-[15px]" aria-pressed="false"><i style="width:69px;height:36px"></i>Power</button>
+              <button type="button" id="power" class="rocker rocker-lacquer text-[15px]" aria-pressed="false" title="Starts and stops the sound (space bar)"><i style="width:69px;height:36px"></i>Power</button>
             </div>
             <div class="plate at-room flex items-end gap-1">
               <Knob id="cross" size={52} />
@@ -102,11 +102,15 @@ const strips = [0, 1, 2, 3, 4, 5, 6, 7];
           </div>
         </section>
 
-        <div class="walnut-bar bar flex items-center gap-3 px-8 py-1.5">
-          <div class="page-keys flex gap-1.5" role="group" aria-label="Pages of the console">
-            {PAGES.map((p, i) => <button type="button" class="page-key text-[15px]" style="padding-inline:14px" data-page={i} aria-pressed="false">{p}</button>)}
+        <div class="walnut-bar bar flex items-center gap-2.5 px-5 py-1.5">
+          <div class="page-keys flex gap-1" role="group" aria-label="Pages of the console">
+            {PAGES.map((p, i) => <button type="button" class="page-key text-[15px]" style="padding-inline:6px" data-page={i} aria-pressed="false">{p}</button>)}
           </div>
           <p id="page-hint" class="ml-3 grow text-[15px] leading-[1.1] text-shadow-md"></p>
+          <div id="chords" class="ml-1 flex grow items-center gap-3 text-[15px]" role="group" aria-label="Chord of the skanks" hidden>
+            <label class="flex items-center gap-2 text-shadow-md">Chord <select id="chord" class="pick" data-choice="chord" title="Struck on the root, and on the notes of the drones">{CHORDS.map(([name], n) => <option value={n}>{name}</option>)}</select></label>
+            <Dial id="chord.length" narrow />
+          </div>
           <Dial id="chance" narrow />
           <Dial id="tempo" />
           <button type="button" id="tap" class="page-key flex items-center gap-2 text-[15px]" title="Tap the beat here, or on the B key"><span id="beat" class="jewel jewel-amber h-4 w-4"></span>Tap</button>
@@ -119,21 +123,20 @@ const strips = [0, 1, 2, 3, 4, 5, 6, 7];
           <Pattern />
           {strips.map((s) => {
             const name = s === 6 ? 'Echo' : s === 7 ? 'Space' : `Voice ${s + 1}`;
-            const id = s === 6 ? 'echo' : 'space';
             return (
               <div class:list={['strip screened flex flex-col gap-1.5 px-2 ', s > 0 && 'border-l', s === 6 && 'border-l-2']} role="group" aria-label={name}>
                 <div class="flex items-baseline justify-between px-1">
-                  <span class="text-[16px] font-medium" data-strip-name={s < 6 ? s : undefined}>{name}</span>
+                  <span class="text-[16px] font-medium" data-strip-name={s}>{name}</span>
                   {s < 6 && <span class="readout font-display text-[10px] leading-none" data-note={s}></span>}
                 </div>
                 {[0, 1, 2].map((r) => <Knob strip={s} row={r} />)}
                 <div class="mt-1 flex h-[118px] items-stretch justify-center gap-2">
-                  <Fader id={s < 6 ? undefined : `${id}.level`} strip={s} />
+                  <Fader strip={s} />
                   <Meter strip={s} />
                   <div class="ml-0.5 flex flex-col justify-around">
                     {s < 6 && <Fragment><Rocker strip={s} button="mute" label="Mute" tint="lacquer" /><Rocker strip={s} button="solo" label="Solo" tint="sun" /><Rocker strip={s} button="rec" label="Swell" tint="sky" hold /></Fragment>}
-                    {s === 6 && <Fragment><Rocker id="echo.hold" label="Hold" tint="lacquer" title="The echo goes round for ever" /><Rocker id="echo.double" label="Double" tint="sky" hold title="Hold: an octave up" /></Fragment>}
-                    {s === 7 && <Fragment><Rocker id="space.freeze" label="Freeze" tint="lacquer" title="The reverb stands still" /><Rocker id="space.bloom" label="Bloom" tint="sky" hold title="Hold: every voice goes into the reverb" /></Fragment>}
+                    {s === 6 && <Fragment><Rocker strip={s} button="mute" label="Hold" tint="lacquer" /><Rocker strip={s} button="rec" label="Double" tint="sky" hold /></Fragment>}
+                    {s === 7 && <Fragment><Rocker strip={s} button="mute" label="Freeze" tint="lacquer" /><Rocker strip={s} button="rec" label="Bloom" tint="sky" hold /></Fragment>}
                   </div>
                 </div>
               </div>

@@ -10,6 +10,7 @@ test('a finger on the porthole leans on the sound and gives it back', () => {
   for (let i = 0; i < 20; i++) assert.ok(hand.tick(0.025));
   const up = hand.lean(s);
   up.voices.forEach((v, i) => { const was = s.voices[i]!; assert.ok(v.color > was.color && v.space > was.space && v.color <= 1 && v.space <= 1 && v.echo <= 1); assert.equal(v.level, was.level); assert.equal(v.semis, was.semis); });
+  up.skanks.stabs.forEach((k, i) => { const was = s.skanks.stabs[i]!; assert.ok(k.tone > was.tone && k.echo > was.echo && k.echo <= 1); assert.equal(k.level, was.level); });
   hand.leave(); hand.tick(0.025);
   assert.ok(hand.y > 0.9, 'lets go slowly');
   let n = 0; while (hand.tick(0.025)) assert.ok(++n < 400);

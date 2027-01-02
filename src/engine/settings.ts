@@ -39,6 +39,16 @@ export interface BeatSettings {
   pulse: { every: number; offset: number; shape: number; duck: number; depth: number; double: boolean };
 }
 
+/** The stabs of the Skank page. */
+export const STABS = ['Piano', 'Organ', 'Razor', 'Square', 'Acid', 'Dub chord'] as const;
+export interface SkankSettings {
+  chord: number[];  // semitones above C2, in any octave
+  length: number;   // times the length of each sound
+  echo: EngineSettings['echo'];   // their own
+  spring: { decay: number; drip: number; tone: number; level: number; crash: boolean };   // drip: 0..1
+  stabs: { rhythm: number; tone: number; echo: number; mod: number; rate: number; depth: number; level: number; open: boolean; hit: boolean }[];   // rhythm: index in FIGURES; mod: index in MODS; rate: turns per second; hit: thrown by hand when it turns true
+}
+
 /** A note the drones move to. `shift`: semitones from the root; `length`: sixteenths; `slot`: its place on the screen. */
 export interface NoteStep { slot: number; shift: number; length: number }
 
@@ -46,6 +56,7 @@ export interface EngineSettings {
   notes: NoteStep[];   // played in turn; none: the root stays
   voices: VoiceSettings[];
   beats: BeatSettings;
+  skanks: SkankSettings;
   drive: number;    // 0..1
   cross: number;    // 0..1, how much each voice shakes the next one
   master: number;
@@ -56,4 +67,4 @@ export interface EngineSettings {
   space: { decay: number; shimmer: number; tone: number; level: number; freeze: boolean; bloom: boolean };
 }
 
-export interface Meters { voices: number[]; moves: number[]; echo: number; space: number; peak: number; beats: number[]; pulse: number; beat: number; position: number; note: number }   // moves: where each voice's movement stands, -1..1; pulse: how far the drones are pushed back; beat: 0..1 within the current beat; position: sixteenths since the start; note: slot being played, or -1
+export interface Meters { voices: number[]; moves: number[]; echo: number; space: number; peak: number; beats: number[]; skanks: number[]; dub: number; spring: number; pulse: number; beat: number; position: number; note: number }   // moves: where each voice's movement stands, -1..1; pulse: how far the drones are pushed back; beat: 0..1 within the current beat; position: sixteenths since the start; note: slot being played, or -1

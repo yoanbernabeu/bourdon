@@ -7,7 +7,7 @@ import { EVERY, upgrade, INTERVALS, ROOTS, Store, b, params, v } from './params.
 export interface Scene { name: string; about: string; values: Record<string, number>; drums?: DrumLines }   // drums: without it, the grid stays as it is
 
 // What the player's hands keep from one scene to the next. A frozen reverb can bridge two scenes.
-const KEPT = new Set(['master', 'morph', 'echo.hold', 'space.freeze']);
+const KEPT = new Set(['master', 'morph', 'echo.hold', 'space.freeze', 'dub.hold']);
 export const ids = [...params.values()].filter((p) => !p.momentary && !KEPT.has(p.id)).map((p) => p.id);
 
 /** The notes that follow each other: a scene that knows nothing of them leaves them as they are. */
@@ -244,7 +244,7 @@ export class Morph {
     this.tracks.clear(); this.began = now; this.seconds = seconds;
     const to = (id: string) => { const x = values[id]; return typeof x === 'number' && x >= 0 && x <= 1 ? x : NOTES.test(id) ? this.store.get(id) : params.get(id)!.def; };
     if (silent) {
-      for (const id of ids) this.store.set(id, id.endsWith('.level') && /^[vb]\d/.test(id) ? 0 : to(id), this);
+      for (const id of ids) this.store.set(id, id.endsWith('.level') && /^[vbk]\d/.test(id) ? 0 : to(id), this);
     }
     const turns = new Map<number, number>();   // changing voice -> start of its turn, 0..0.5
     const changing = Array.from({ length: VOICES }, (_, i) => i).filter((i) => ['source', 'interval', 'octave'].some((k) => this.store.get(v(i, k)) !== to(v(i, k))));
@@ -253,7 +253,7 @@ export class Morph {
       const from = this.store.get(id), voice = id[0] === 'v' ? Number(id[1]) - 1 : -1, turn = turns.get(voice);
       if (turn !== undefined && id.endsWith('.level')) this.tracks.set(id, { from, to: to(id), start: turn, length: 0.5, kind: 'dip' });
       else if (from === to(id)) continue;
-      else if (/^b[1-5]\.every$/.test(id) && to(id.replace('every', 'level')) > 0) this.store.set(id, to(id), this);   // with the grid of the scene, at once
+      else if (/^(b[1-5]\.every|k\d\.rhythm)$/.test(id) && to(id.replace(/every|rhythm/, 'level')) > 0) this.store.set(id, to(id), this);   // with the grid of the scene, at once
       else if (turn !== undefined) this.tracks.set(id, { from, to: to(id), start: turn, length: 0.5, kind: 'flip' });
       else this.tracks.set(id, { from, to: to(id), start: 0, length: 1, kind: params.get(id)!.steps ? 'flip' : 'slide' });
     }

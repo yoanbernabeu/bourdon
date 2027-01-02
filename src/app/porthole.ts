@@ -2,7 +2,7 @@
 // strands slide over each other at the speed of the voice's beating, so what you see is what you hear.
 import { MOVES, VOICES, type EngineSettings, type Meters } from '../engine/settings.ts';
 
-// The rhythm shows too: the kick swells the sun, the sub girds it, the tom sends a ring out, metal throws rays, noise sparks.
+// The rhythm shows too: the kick swells the sun, the sub girds it, the tom sends a ring out, metal throws rays, noise sparks, the skanks flash on the rim.
 const COLORS = ['#e4572e', '#e96f31', '#ee8a35', '#f2a93b', '#f5c566', '#f3e2b0'];
 
 export function porthole(canvas: HTMLCanvasElement, settings: () => EngineSettings, meters: () => Meters, on: () => boolean) {
@@ -11,7 +11,7 @@ export function porthole(canvas: HTMLCanvasElement, settings: () => EngineSettin
   const slide = new Float64Array(VOICES), spin = new Float64Array(VOICES), swell = new Float64Array(VOICES);
   const beat = new Float64Array(5), before = new Float64Array(5);
   const dust = Array.from({ length: 90 }, () => ({ a: 7 * Math.random(), d: 0.16 + 0.8 * Math.sqrt(Math.random()), s: 0.5 + Math.random(), p: 7 * Math.random() }));
-  let ring = 1, turn = 0, lamp = 0, time = 0;
+  let ring = 1, crown = 0, turn = 0, lamp = 0, time = 0;
   let last = performance.now(), ripple = 0, sun = 0, echo = 0;
 
   const frame = (now: number) => {
@@ -50,6 +50,13 @@ export function porthole(canvas: HTMLCanvasElement, settings: () => EngineSettin
       if (i === 3 && x > before[i]! + 0.06) turn += 0.5;
       before[i] = x;
       beat[i] = Math.max(x, beat[i]! * Math.exp(-dt / 0.15));
+    }
+    crown = Math.max(lit ? Math.min(1, 2.2 * Math.max(...m.skanks)) : 0, crown * Math.exp(-dt / 0.1));
+    if (crown > 0.01) {
+      g.strokeStyle = `rgba(255,227,166,${0.9 * crown})`; g.lineWidth = 2.5 * px;
+      g.beginPath();
+      for (let i = 0; i < 32; i++) { const a = (i * Math.PI) / 16, x = Math.cos(a), y = Math.sin(a), d = 0.97 - 0.1 * crown; g.moveTo(R * 0.97 * x, R * 0.97 * y); g.lineTo(R * d * x, R * d * y); }
+      g.stroke();
     }
     const [low, kick, , metal, hiss] = beat;
     if (low! > 0.01) {

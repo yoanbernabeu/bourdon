@@ -1,9 +1,9 @@
 // The Akai MIDImix, factory mapping: what its messages do, and which of its lamps are lit. No browser API here.
 import { VOICES } from '../engine/settings.ts';
-import { Store, b, v } from './params.ts';
+import { Store, b, k, v } from './params.ts';
 
-export const PAGES = ['Play', 'Tune', 'Sound', 'Move', 'Kit', 'Pattern'] as const;
-export const MOVE = 3, KIT = 4, PATTERN = 5;
+export const PAGES = ['Play', 'Tune', 'Sound', 'Move', 'Kit', 'Pattern', 'Skank', 'Dub'] as const;
+export const MOVE = 3, KIT = 4, PATTERN = 5, SKANK = 6, DUB = 7;
 const STRIPS = 8, ECHO = 6;
 const STRIP_CC = [16, 20, 24, 28, 46, 50, 54, 58];   // first knob of each strip; its fader is +3
 const MASTER_CC = 62, BANK_LEFT = 25, BANK_RIGHT = 26, SOLO = 27;
@@ -11,16 +11,20 @@ const CATCH = 0.04;   // how close a knob must come to take over
 
 const VOICE_KNOBS = [['color', 'motion', 'space'], ['interval', 'beat', 'octave'], ['source', 'body', 'echo'], ['moves', 'rate', 'depth']];
 const KIT_KNOBS = [['divide', 'tone', 'decay'], ...Array.from({ length: 4 }, () => ['tune', 'tone', 'decay']), ['every', 'shape', 'duck']];
+const SKANK_KNOBS = ['rhythm', 'tone', 'echo'], DUB_KNOBS = ['mod', 'rate', 'depth'];
+/** Strips 7 and 8: the effects of the whole instrument; on the pages of the skanks, those of the skanks. */
+const EFFECTS = { all: [['echo.time', 'echo.feedback', 'echo.tone', 'echo.level', 'echo.hold', 'echo.double'], ['space.decay', 'space.shimmer', 'space.tone', 'space.level', 'space.freeze', 'space.bloom']], skanks: [['dub.time', 'dub.repeats', 'dub.tone', 'dub.level', 'dub.hold', 'dub.double'], ['spring.decay', 'spring.drip', 'spring.tone', 'spring.level', 'spring.mute', 'spring.crash']] };
+const effect = (page: number, strip: number, which: number) => (page >= SKANK ? EFFECTS.skanks : EFFECTS.all)[strip - ECHO]![which]!;
 
-/** Whose strips a page drives: voices or drums. Pattern keeps the knobs and faders of Kit. */
-const who = (page: number) => (page >= KIT ? b : v);
+/** Whose strips a page drives: voices, drums or skanks. Pattern keeps the knobs and faders of Kit. */
+const who = (page: number) => (page >= SKANK ? k : page >= KIT ? b : v);
 
 export const knobTarget = (page: number, strip: number, row: number) =>
-  strip < VOICES ? who(page)(strip, (page >= KIT ? KIT_KNOBS[strip]! : VOICE_KNOBS[page]!)[row]!) : strip === ECHO ? ['echo.time', 'echo.feedback', 'echo.tone'][row]! : ['space.decay', 'space.shimmer', 'space.tone'][row]!;
-export const faderTarget = (page: number, strip: number) => (strip < VOICES ? who(page)(strip, 'level') : strip === ECHO ? 'echo.level' : 'space.level');
+  strip < VOICES ? who(page)(strip, (page === DUB ? DUB_KNOBS : page === SKANK ? SKANK_KNOBS : page >= KIT ? KIT_KNOBS[strip]! : VOICE_KNOBS[page]!)[row]!) : effect(page, strip, row);
+export const faderTarget = (page: number, strip: number) => (strip < VOICES ? who(page)(strip, 'level') : effect(page, strip, 3));
 /** The two buttons of a strip: MUTE toggles, REC ARM acts while held. */
 export const buttonTarget = (page: number, strip: number, rec: boolean) =>
-  strip < VOICES ? who(page)(strip, !rec ? 'mute' : page >= KIT ? 'hit' : 'swell') : strip === ECHO ? (rec ? 'echo.double' : 'echo.hold') : rec ? 'space.bloom' : 'space.freeze';
+  strip < VOICES ? who(page)(strip, !rec ? 'mute' : page >= KIT ? 'hit' : 'swell') : effect(page, strip, rec ? 5 : 4);
 
 /** SOLO held + MUTE. The pulse has no solo. */
 export const soloTarget = (page: number, strip: number) =>
@@ -98,16 +102,16 @@ export class Surface {
     const m = new Map<number, boolean>();
     for (let s = 0; s < STRIPS; s++) {
       const grid = this.page === PATTERN ? this.grid : null;
-      m.set(1 + 3 * s, grid ? grid.lit(s) : s >= VOICES ? this.store.on(buttonTarget(this.page, s, false)) : this.page === KIT ? !this.store.beatHeard(s) : !this.store.heard(s));
+      m.set(1 + 3 * s, grid ? grid.lit(s) : s >= VOICES ? this.store.on(buttonTarget(this.page, s, false)) : this.page === KIT ? !this.store.beatHeard(s) : this.page >= SKANK ? !this.store.skankHeard(s) : !this.store.heard(s));
       m.set(3 + 3 * s, this.held.has(SOLO) ? s === this.scene : grid ? grid.lit(8 + s) : this.store.on(buttonTarget(this.page, s, true)));
     }
-    m.set(BANK_LEFT, this.page === 0 || this.page === 2 || (this.page === PATTERN && this.blink) || (this.page === MOVE && this.blink));   // Play: left. Tune: right. Sound: both. Move: one, then the other. Kit: none. Pattern: both, blinking.
-    m.set(BANK_RIGHT, this.page === 1 || this.page === 2 || (this.page === PATTERN && this.blink) || (this.page === MOVE && !this.blink));
+    m.set(BANK_LEFT, this.page === 0 || this.page === 2 || (this.page === PATTERN && this.blink) || ((this.page === MOVE || this.page === SKANK) && this.blink));   // Play: left. Tune: right. Sound: both. Move: one, then the other. Kit: none. Pattern: both, blinking. Skank: left, blinking. Dub: right, blinking.
+    m.set(BANK_RIGHT, this.page === 1 || this.page === 2 || (this.page === PATTERN && this.blink) || (this.page === MOVE && !this.blink) || (this.page === DUB && this.blink));
     return m;
   }
 
   /** Ends the held gesture of a strip, whichever page it began on. */
-  private letGo(strip: number) { for (const page of [0, KIT]) this.store.set(buttonTarget(page, strip, true), 0, this); }
+  private letGo(strip: number) { for (const page of [0, KIT, SKANK]) this.store.set(buttonTarget(page, strip, true), 0, this); }
 
   private control(cc: number, x: number) {
     if (cc === MASTER_CC) return this.move(this.master, 'master', x, true);

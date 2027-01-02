@@ -1,6 +1,6 @@
 import { LANES, type DrumLines } from '../engine/patterns.ts';
 import type { Meters } from '../engine/settings.ts';
-import { MOVES, VOICES } from '../engine/settings.ts';
+import { MOVES, STABS, VOICES } from '../engine/settings.ts';
 import { Autopilot } from './autopilot.ts';
 import { Audio } from './audio.ts';
 import { Drums } from './drums.ts';
@@ -8,12 +8,12 @@ import { Editor } from './editor.ts';
 import { Needle, deflect, fall, heights } from './ladder.ts';
 import { handoff } from './handoff.ts';
 import { Midi } from './midi.ts';
-import { BEATS, EDITION, Store, b, params, upgrade, v } from './params.ts';
+import { BEATS, EDITION, Store, b, params, k, upgrade, v } from './params.ts';
 import { Coach, Hand, pad } from './pad.ts';
 import { porthole } from './porthole.ts';
 import { FACTORY, Morph, Scenes, atTempo, capture, type Scene } from './scenes.ts';
 import { decode, encode } from './share.ts';
-import { KIT, MOVE, PATTERN, Surface, buttonTarget, faderTarget, knobTarget, soloTarget } from './surface.ts';
+import { DUB, KIT, MOVE, PATTERN, SKANK, Surface, buttonTarget, faderTarget, knobTarget, soloTarget } from './surface.ts';
 
 const SAVED = 'bourdon.settings', SCENES = 'bourdon.scenes', DRUMS = 'bourdon.drums';
 const PAGE_HINTS = [
@@ -23,6 +23,8 @@ const PAGE_HINTS = [
   'What moves in each voice, how fast, how much.',
   'Sound of the sub, the drums and the pulse.',
   'When drums strike, and where drones go.',
+  '',   // the chord stands there
+  'What sways in each skank. Echo and Spring are theirs alone.',
 ];
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)];
@@ -38,7 +40,7 @@ const audio = live?.audio ?? new Audio();
 const hand = live?.hand ?? new Hand();
 let settings = store.settings();
 const send = () => audio.set(hand.lean(settings));
-let meters: Meters = { voices: Array(VOICES).fill(0), moves: Array(VOICES).fill(0), echo: 0, space: 0, peak: 0, beats: [0, 0, 0, 0, 0], pulse: 0, beat: 0.5, position: 0, note: -1 };
+let meters: Meters = { voices: Array(VOICES).fill(0), moves: Array(VOICES).fill(0), echo: 0, space: 0, peak: 0, beats: [0, 0, 0, 0, 0], skanks: STABS.map(() => 0), dub: 0, spring: 0, pulse: 0, beat: 0.5, position: 0, note: -1 };
 let power = false, problem = '';
 let started = false;   // a rhythm has been heard, or the player has set the tempo, since Power: from then on only the knob and Tap change it
 
@@ -47,7 +49,8 @@ function silence() {
   audio.panic();
   for (let i = 0; i < VOICES; i++) store.set(v(i, 'mute'), 1);
   for (let i = 0; i < 5; i++) store.set(b(i, 'mute'), 1);
-  store.set('echo.hold', 0); store.set('space.freeze', 0);
+  STABS.forEach((_, i) => store.set(k(i, 'mute'), 1));
+  store.set('echo.hold', 0); store.set('dub.hold', 0); store.set('space.freeze', 0);
 }
 const surface = new Surface(store, silence, () => refresh(), (i) => pickScene(i));
 surface.scene = scenes.current;
@@ -98,8 +101,9 @@ const rocker = (el: HTMLElement) => {
   const strip = Number(el.dataset.strip), { button } = el.dataset;
   return el.dataset.toggle ?? el.dataset.hold ?? (button === 'solo' ? soloTarget(surface.page, strip) : buttonTarget(surface.page, strip, button === 'rec'));
 };
-const voiceName = (s: number) => (surface.page >= KIT ? BEATS[s]! : `Voice ${s + 1}`);
-const stripName = (s: number) => (s < 0 || s > 7 ? '' : s === 6 ? 'Echo ' : s === 7 ? 'Space ' : `${voiceName(s)} `);
+const voiceName = (s: number) => (surface.page >= SKANK ? STABS[s]! : surface.page >= KIT ? BEATS[s]! : `Voice ${s + 1}`);
+const effectName = (s: number) => (surface.page >= SKANK ? ['Dub echo', 'Spring'] : ['Echo', 'Space'])[s - 6]!;
+const stripName = (s: number) => (s < 0 || s > 7 ? '' : s >= 6 ? `${effectName(s)} ` : `${voiceName(s)} `);
 
 /** Autopilot is turning something on this page of the console. */
 const busyOn = (page: number) => page !== PATTERN && [0, 1, 2, 3, 4, 5].some((s) => [0, 1, 2].some((r) => autopilot.moves(knobTarget(page, s, r))));
@@ -114,7 +118,7 @@ function draw() {
     c.slider.setAttribute('aria-label', stripName(c.strip) + p.label.toLowerCase());
     // An arc says how much: a list of choices has none, and a voice that does not move steps back.
     c.slider.toggleAttribute('data-choice', Boolean(p.steps));
-    c.el.toggleAttribute('data-idle', surface.page === MOVE && c.row < 2 && c.strip >= 0 && c.strip < VOICES && store.plain(`v${c.strip + 1}.depth`) < 0.01);
+    c.el.toggleAttribute('data-idle', surface.page === MOVE && c.row < 2 && c.strip >= 0 && c.strip < VOICES && store.plain(`v${c.strip + 1}.depth`) < 0.01 || surface.page === DUB && (c.row === 1 || c.row === 2) && c.strip >= 0 && c.strip < VOICES && store.plain(k(c.strip, 'mod')) === 0);
     c.slider.toggleAttribute('data-auto', power && autopilot.moves(id));
     if (c.label) c.label.textContent = p.label;
     if (c.value) c.value.textContent = text;
@@ -127,17 +131,25 @@ function draw() {
     el.style.visibility = id ? '' : 'hidden';
     if (!id) continue;
     el.setAttribute('aria-pressed', String(store.on(id)));
+    const effect = Number(el.dataset.strip) - 6;
+    if (effect >= 0 && (el.dataset.button === 'rec' || el.dataset.button === 'mute')) {   // Echo and Space, or those of the skanks
+      const [name, title] = (surface.page >= SKANK ? [['Hold', 'The echo goes round for ever'], ['Double', 'Hold: an octave up'], ['Mute', 'The spring is out'], ['Crash', 'Bangs on the spring']] : [['Hold', 'The echo goes round for ever'], ['Double', 'Hold: an octave up'], ['Freeze', 'The reverb stands still'], ['Bloom', 'Hold: every voice goes into the reverb']])[2 * effect + Number(el.dataset.button === 'rec')]!;
+      el.querySelector('span')!.textContent = name!; el.title = title!;
+      continue;
+    }
     if (el.dataset.button !== 'rec') continue;
-    const [name, title] = surface.page < KIT ? ['Swell', 'Hold: the voice slowly opens'] : el.dataset.strip === '5' ? ['Double', 'Hold: twice as fast'] : ['Hit', 'Strikes at once, even muted'];
+    const [name, title] = surface.page >= SKANK ? ['Throw', 'One stab, all of it into the echo, even muted'] : surface.page < KIT ? ['Swell', 'Hold: the voice slowly opens'] : el.dataset.strip === '5' ? ['Double', 'Hold: twice as fast'] : ['Hit', 'Strikes at once, even muted'];
     el.querySelector('span')!.textContent = name!; el.title = title!;
   }
-  for (const n of all('[data-strip-name]')) n.textContent = voiceName(Number(n.dataset.stripName));
+  for (const n of all('[data-strip-name]')) n.textContent = Number(n.dataset.stripName) < 6 ? voiceName(Number(n.dataset.stripName)) : effectName(Number(n.dataset.stripName));
   for (const b of all('[data-root]')) b.toggleAttribute('data-auto', power && Number(b.dataset.root) === store.plain('root') && autopilot.moves('root'));
   for (const b of all('[data-root]')) b.setAttribute('aria-pressed', String(Number(b.dataset.root) === store.plain('root')));
   for (const b of all('[data-page]')) b.toggleAttribute('data-auto', power && busyOn(Number(b.dataset.page)));
   for (const b of all('[data-page]')) b.setAttribute('aria-pressed', String(Number(b.dataset.page) === surface.page));
-  for (const n of all('[data-note]')) n.textContent = surface.page < KIT ? store.note(Number(n.dataset.note)) : surface.page >= KIT && n.dataset.note === '0' ? store.subNote() : '';
+  for (const n of all('[data-note]')) n.textContent = surface.page < KIT ? store.note(Number(n.dataset.note)) : surface.page < SKANK && n.dataset.note === '0' ? store.subNote() : '';
   $('page-hint').textContent = (offered && 'Someone sent you this scene. Save it to keep it.') || (pointed >= 0 && scenes.get(pointed).about) || (power && autopilot.says) || PAGE_HINTS[surface.page]!;
+  const chords = surface.page === SKANK && pointed < 0 && !offered;
+  $('chords').hidden = !chords; $('page-hint').hidden = chords; $<HTMLSelectElement>('chord').value = String(store.plain('chord'));
   for (const el of all('[data-scene]')) {
     const i = Number(el.dataset.scene), s = scenes.get(i);
     el.setAttribute('aria-pressed', String(i === scenes.current && !asking));
@@ -177,7 +189,7 @@ function hint() {
   return power ? (morph.running ? '' : quiet()) : 'Pick a scene to begin';
 }
 function quiet() {
-  const rhythm = [0, 1, 2, 3, 4].some((i) => store.beatHeard(i) && store.get(b(i, 'level')) > 0.02);
+  const rhythm = [0, 1, 2, 3, 4].some((i) => store.beatHeard(i) && store.get(b(i, 'level')) > 0.02) || STABS.some((_, i) => store.skankHeard(i) && store.get(k(i, 'level')) > 0.02);
   const quiet = !rhythm && !Array.from({ length: VOICES }, (_, i) => store.heard(i) && (store.get(v(i, 'level')) > 0.02 || store.on(v(i, 'swell')))).some(Boolean);
   if (!quiet) return '';
   const muted = Array.from({ length: VOICES }, (_, i) => store.get(v(i, 'level')) > 0.02).some(Boolean);
@@ -262,7 +274,7 @@ async function setPower(on: boolean) {
     return audio.stop();
   }
   void midi.open();
-  try { await audio.start(store.settings()); }
+  try { await audio.start(store.settings()); void audio.loadPiano(); }
   catch (error) { console.error(error); power = false; problem = isSecureContext ? 'The sound could not start. Reload the page.' : 'Sound needs an https address'; refresh(); }
 }
 $('power').addEventListener('click', () => { if (offered && !power) playOffer(); else void setPower(!power); });
@@ -313,7 +325,7 @@ function takeOver(slot: number) {
   else { scenes.current = surface.scene = slot; scenes.guest = null; }
   for (const id of ['master', 'morph']) store.set(id, own.get(id));
   power = true; started = store.inTime();
-  store.touch(morph); keepScenes(); void midi.open(); void stayAwake();
+  store.touch(morph); keepScenes(); void audio.loadPiano(); void midi.open(); void stayAwake();
   if (morph.running) { progress = 0; cross(); }
 }
 function pickScene(slot: number) {
@@ -383,7 +395,7 @@ $('scene-play').addEventListener('click', playOffer);
 $('pad').addEventListener('click', playOffer);
 addEventListener('hashchange', receive);
 
-setInterval(() => { if (surface.page === PATTERN || surface.page === MOVE) { surface.blink = !surface.blink; midi.refresh(); } else surface.blink = true; }, 400);
+setInterval(() => { if (surface.page >= PATTERN || surface.page === MOVE) { surface.blink = !surface.blink; midi.refresh(); } else surface.blink = true; }, 400);
 
 // ---- Autopilot --------------------------------------------------------------------------------------------------
 
@@ -462,6 +474,19 @@ function tap() {
 }
 $('tap').addEventListener('pointerdown', tap);
 $('tap').addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) tap(); });
+
+// The space bar starts and stops the sound, whatever was last touched with the mouse. A button reached with the keyboard keeps it for itself.
+let walking = false, spaced = false;
+addEventListener('pointerdown', () => { walking = false; }, true);
+addEventListener('keydown', (e) => {
+  if (e.key === 'Tab' || e.key.startsWith('Arrow')) walking = true;
+  if (e.code !== 'Space' || e.metaKey || e.ctrlKey || e.altKey) return;
+  const at = e.target instanceof Element ? e.target : null;
+  if (at?.closest('input, select, textarea') || (walking && at?.closest('button, a, summary'))) return;
+  e.preventDefault(); e.stopImmediatePropagation(); spaced = true;
+  if (!e.repeat) $('power').click();
+}, true);
+addEventListener('keyup', (e) => { if (e.code === 'Space' && spaced) { spaced = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 
 // By place on the keyboard, so that they work on AZERTY too.
 const PIANO = ['KeyA', 'KeyW', 'KeyS', 'KeyE', 'KeyD', 'KeyF', 'KeyT', 'KeyG', 'KeyY', 'KeyH', 'KeyU', 'KeyJ'];

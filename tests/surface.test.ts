@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EDITION, EVERY, Store, params, upgrade } from '../src/app/params.ts';
 import { Needle, deflect } from '../src/app/ladder.ts';
-import { KIT, Surface } from '../src/app/surface.ts';
+import { DUB, KIT, PAGES, SKANK, Surface } from '../src/app/surface.ts';
 
 const setup = () => {
   const store = new Store(); let panics = 0;
@@ -34,7 +34,7 @@ test('bank buttons change page without moving values, both together panic', () =
   cc(16, 0); cc(16, 127);
   down(26); up(26); assert.equal(s.page, 1);
   const before = store.get('v1.interval'); cc(16, 126); assert.equal(store.get('v1.interval'), before);
-  for (let i = 0; i < 5; i++) { down(26); up(26); } assert.equal(s.page, 0);
+  for (let i = 0; i < PAGES.length - 1; i++) { down(26); up(26); } assert.equal(s.page, 0);
   down(25); down(26); assert.equal(panics(), 1); assert.equal(s.page, 0);
 });
 test('mute, solo, swell and the effect gestures', () => {
@@ -62,6 +62,17 @@ test('the Kit page has its own faders and buttons, and hands the voices back unt
   down(27); down(7); up(7); down(16); up(16); up(27); assert.ok(store.on('b3.solo') && !store.beatHeard(3) && store.beatHeard(5) && !store.on('b6.mute'));
   down(6); assert.ok(store.on('b2.hit')); s.setPage(0); up(6); assert.ok(!store.on('b2.hit'));
   assert.equal(s.waiting(0, 3), 60 / 127); cc(19, 101); assert.equal(store.get('v1.level'), 101 / 127);
+});
+test('the Skank page has its own strips, and leaves the voices and the drums alone', () => {
+  const { store, s, cc, down, up } = setup(); s.setPage(SKANK);
+  cc(19, 0); cc(19, 90); assert.equal(store.get('k1.level'), 90 / 127); assert.equal(store.get('v1.level'), 0); assert.equal(store.get('b1.level'), 0);
+  down(1); up(1); assert.ok(store.on('k1.mute') && !store.on('v1.mute') && !store.skankHeard(0)); assert.equal(s.lamps().get(1), true);
+  down(27); down(16); up(16); up(27); assert.ok(store.on('k6.solo') && store.skankHeard(5) && !store.skankHeard(1));
+  down(6); assert.ok(store.on('k2.hit')); s.setPage(0); up(6); assert.ok(!store.on('k2.hit'));
+  s.setPage(DUB); assert.equal(s.lamps().get(25), false); assert.equal(s.lamps().get(26), true); down(1); up(1); assert.ok(!store.on('k1.mute'));
+  const space = store.get('space.level'); cc(61, 0); cc(61, 127); cc(61, 20); assert.equal(store.get('spring.level'), 20 / 127); assert.equal(store.get('space.level'), space);
+  down(24); assert.ok(store.on('spring.crash')); s.setPage(0); up(24); assert.ok(!store.on('spring.crash') && !store.on('space.bloom')); down(19); up(19); assert.ok(store.on('echo.hold') && !store.on('dub.hold'));
+  s.setPage(SKANK); assert.equal(s.lamps().get(25), true); assert.equal(s.lamps().get(26), false); s.blink = false; assert.equal(s.lamps().get(25), false);
 });
 test('older saves keep their pace', () => {
   const now = EVERY.map((e) => e[1]), second = now.slice(0, -1), first = second.filter((n) => n !== 'Backbeat' && n !== 'Offbeat');

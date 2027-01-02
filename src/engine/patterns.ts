@@ -12,6 +12,21 @@ export const STARTER: DrumLines = {
   metal: ['..........4.....', '................', '......3.........', '................'],
   noise: ['..6...6...6...6.', '..6...6...6...6.', '..6...6...6...6.', '..6...6...6...d.'],
 };
+/** The rhythms of the Skank page, from the rarest to the busiest, one to four bars each. a-i: thrown whole into the echo.
+ *  `low`: an octave down, as the left hand does. */
+export const FIGURES: readonly (readonly [name: string, bars: string[], low?: true])[] = [
+  ['Lone', ['....i...........', '................', '................', '................']],
+  ['Call', ['....9...........', '..........h.....']],
+  ['Backbeat', ['....9.......9...']],
+  ['Double', ['....9.7.....9.7.']],
+  ['Tumble', ['....9.......9...', '....9.......9865']],
+  ['3 3 2', ['9..8..7.9..8..7.']],
+  ['Offbeat', ['..9...9...9...9.']],
+  ['Bubble', ['..9...9...9...9.'], true],
+  ['Ska', ['..97..97..97..97']],
+  ['Gallop', ['..869.86..869.86']],
+  ['Run', ['9.7.8.7.9.7.8.7.']],
+];
 /** 0 to 1; a-i strike as hard as 1-9. */
 export const force = (c: string) => (c === '.' ? 0 : (c >= 'a' ? c.charCodeAt(0) - 96 : Number(c)) / 9);
 /** The character of a line at a sixteenth counted from the start. */

@@ -1,3 +1,5 @@
+import pianoUrl from '../assets/piano.flac?url';
+import { cutPiano } from '../engine/keys.ts';
 import type { EngineSettings, Meters } from '../engine/settings.ts';
 import type { FromEngine, ToEngine } from '../engine/processor.ts';
 import processorUrl from '../engine/processor.ts?worker&url';
@@ -44,6 +46,18 @@ export class Audio {
   wake() { if (this.context && this.context.state !== 'running') void this.context.resume(); }
   set(settings: EngineSettings) { this.send({ settings }); }
   panic() { this.send({ panic: true }); }
+
+  private piano = false;
+  /** Brings the recorded piano of the skanks. Without a network the computed one goes on playing. */
+  async loadPiano() {
+    if (this.piano || !this.context) return;
+    this.piano = true;
+    try {
+      const file = await fetch(pianoUrl); if (!file.ok) throw new Error(String(file.status));
+      const x = await this.context.decodeAudioData(await file.arrayBuffer());
+      this.send({ piano: cutPiano(x.getChannelData(0), x.getChannelData(1)) });
+    } catch (error) { this.piano = false; console.warn('The recorded piano could not be loaded', error); }
+  }
 
   /** Seconds recorded so far, null when not recording. */
   get recorded() { return this.tape && this.tape.bytes / FRAME / this.context!.sampleRate; }

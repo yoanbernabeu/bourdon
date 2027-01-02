@@ -4,11 +4,12 @@
 
 ![Bourdon, a drone instrument with a worn dark front between two walnut cheeks](public/preview.jpg)
 
-Six voices tuned around one root, an echo, a reverb, a drum grid, and no hurry at all. The sound is computed live on your device: nothing is a recording, and nothing is sent to a server.
+Six voices tuned around one root, an echo, a reverb, a drum grid, and no hurry at all. The sound is computed live on your device: only the piano of the skanks is recorded, and nothing is sent to a server.
 
 - **Eight sound sources**: saw, organ, string, air, bowl, reed, choir, hum
 - **Pure or equal tuning**, with beating you can set between voices
 - **Eight scenes** that cross into each other over up to three minutes, and that you can share as a link
+- **Six skanks** for dub and steppers: grand piano, tonewheel organ with its turning cabinet, and four synth stabs, in time with the drums, each one with its own phaser, flanger, chorus, pan or wah, and a dub echo and a spring reverb of their own
 - **Autopilot**, which lets the sound wander by itself for hours
 - **WAV recording**, 24-bit stereo
 - **Akai MIDImix** support with its factory settings (Chrome or Edge), and mouse, touch or keyboard everywhere else
@@ -30,6 +31,7 @@ Browsers only allow the sound engine on `localhost` or over https.
 
 | Key | What it does |
 |---|---|
+| Space | Start or stop the sound |
 | A W S E D F T G Y H U J | Root note, as on a piano (by position, whatever the layout) |
 | 1 to 6 | Mute a voice |
 | Shift + 1 to 8 | Go to a scene |
@@ -54,6 +56,6 @@ To host your own copy, set its address in the `SITE` variable when you build: li
 
 ## License
 
-The code is under the [MIT license](LICENSE). Some images in `src/assets/` were made with an image generator (Google's Nano Banana), then reworked; the others are drawn or rendered by the scripts in `art/`. The fonts (Jost, Michroma, Covered By Your Grace) come from npm under the SIL Open Font License.
+The code is under the [MIT license](LICENSE). Some images in `src/assets/` were made with an image generator (Google's Nano Banana), then reworked; the others are drawn or rendered by the scripts in `art/`. The piano of the skanks, `src/assets/piano.flac`, is cut from the [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/): thirteen notes, shortened and levelled by `art/piano.mjs`. The fonts (Jost, Michroma, Covered By Your Grace) come from npm under the SIL Open Font License.
 
 Bourdon is an independent project, not affiliated with Akai Professional. Made by [YoanDev](https://yoandev.co).

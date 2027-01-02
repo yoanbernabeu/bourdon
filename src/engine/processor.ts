@@ -1,5 +1,6 @@
 // Runs the engine on the browser's audio thread, and hands the sound over while a recording runs.
 import { Engine } from './engine.ts';
+import type { Key } from './keys.ts';
 import type { EngineSettings, Meters } from './settings.ts';
 import { FRAME, pack } from './wav.ts';
 
@@ -7,7 +8,7 @@ declare const sampleRate: number;
 declare class AudioWorkletProcessor { readonly port: MessagePort }
 declare function registerProcessor(name: string, processor: unknown): void;
 
-export type ToEngine = { settings: EngineSettings } | { play: boolean } | { panic: true } | { record: boolean };
+export type ToEngine = { settings: EngineSettings } | { play: boolean } | { panic: true } | { record: boolean } | { piano: Key[] };
 export type FromEngine = Meters | { pcm: Uint8Array<ArrayBuffer>; last: boolean };
 
 registerProcessor('bourdon', class extends AudioWorkletProcessor {
@@ -21,6 +22,7 @@ registerProcessor('bourdon', class extends AudioWorkletProcessor {
       if ('settings' in data) this.engine.set(data.settings);
       else if ('play' in data) this.engine.play(data.play);
       else if ('panic' in data) this.engine.panic();
+      else if ('piano' in data) this.engine.load(data.piano);
       else if (data.record) { this.tape = this.blank(); this.written = 0; }
       else { this.hand(true); this.tape = null; }
     };
