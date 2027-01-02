@@ -109,7 +109,7 @@ Elles gardent les mêmes fonctions sur toutes les pages, sauf SKANK et DUB, où 
 ### 4.4 Navigation et sécurité
 
 - **BANK RIGHT** : page suivante (PLAY → TUNE → SOUND → MOVE → KIT → PATTERN → SKANK → DUB). **BANK LEFT** : retour à PLAY.
-- **BANK LEFT + BANK RIGHT** : **PANIC**, fondu court vers le silence, effets vidés, voix en MUTE. À l'écran : le bouton Silence.
+- **BANK LEFT + BANK RIGHT** : **PANIC**, fondu court vers le silence, effets vidés, voix en MUTE. À l'écran : le bouton Silence. À côté, **RESET** (écran seulement) : tous les réglages comme au premier jour et tous les niveaux à zéro, retours d'effets compris, en 1,5 s. Le master, MORPH et les scènes enregistrées restent. Le bouton devient UNDO pendant 12 s.
 - **LED** : MUTE allumée = voix qu'on n'entend pas ; REC ARM allumée = geste en cours ; BANK gauche, droite ou les deux = page PLAY, TUNE ou SOUND ; l'une puis l'autre = MOVE ; aucune = KIT ; les deux qui clignotent = PATTERN ; la gauche seule qui clignote = SKANK ; la droite seule qui clignote = DUB.
 - **Rattrapage des potards** : après un changement de page, un potard n'agit qu'une fois revenu à la valeur en cours. Aucun saut de son.
 - **Fader master** : niveau général, suivi d'un limiteur de sécurité toujours actif.
@@ -246,7 +246,7 @@ Défini le 02/01/2027. Codé : W5, soit le replay (bouton REPLAY, touche L), la 
 
 **Usages** ✅ : finir un morceau, rejouer et prolonger une session en live, partager une session que l'autre peut reprendre en main.
 
-**Enregistrer** ✅ : un seul bouton, RECORD. Il donne le WAV, comme aujourd'hui, **et** range une prise dans la bibliothèque.
+**Enregistrer** ✅ : un seul bouton, RECORD. Il donne le WAV, comme aujourd'hui, **et** range une prise dans la bibliothèque. Son coupé, il s'arme (READY, voyant qui clignote) : on prépare ses réglages en silence, et la prise part avec le son, par une scène, POWER ou AUTOPILOT. Un second appui, ou REPLAY, le désarme.
 
 | Geste | Sur la bande |
 |---|---|

@@ -13,6 +13,8 @@ export const ids = [...params.values()].filter((p) => !p.momentary && !KEPT.has(
 /** The notes that follow each other: a scene that knows nothing of them leaves them as they are. */
 const NOTES = /^(c\d|prog)\./;
 export const capture = (store: Store) => Object.fromEntries(ids.map((id) => [id, store.get(id)]));
+/** The instrument as it came, with nothing to hear: every level at zero. */
+export const blank = () => Object.fromEntries(ids.map((id) => [id, id.endsWith('.level') ? 0 : params.get(id)!.def]));
 
 // ---- The factory scenes -----------------------------------------------------------------------------------------
 
@@ -238,6 +240,8 @@ export class Morph {
   }
   get running() { return this.tracks.size > 0; }
   cancel() { this.tracks.clear(); }
+  /** Seconds before it is there. */
+  left(now: number) { return Math.max(0, this.began + this.seconds - now); }
 
   /** `now` in seconds. `silent`: nothing is heard, so everything but the faders can change at once. */
   start(values: Record<string, number>, seconds: number, now: number, silent: boolean) {

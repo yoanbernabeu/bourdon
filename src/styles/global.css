@@ -128,6 +128,7 @@
   .rocker { display: grid; justify-items: center; gap: 3px; cursor: pointer; font-size: 12px; line-height: 1; color: var(--color-ink); }
   .rocker[hidden] { display: none; }
   [data-replay] .at-power [data-midi] { display: none; }   /* the switches of the replay take its place */
+  #record[data-armed] > i { animation: asks 1s steps(2, jump-none) infinite; }
   #next[data-asks] > i { animation: asks 1s steps(2, jump-none) infinite; }
   @keyframes asks { from { background-image: var(--face); } to { background-image: var(--lit); filter: none; } }
   .rocker > i { transition: filter .18s; width: 40px; height: 21px; background: var(--face) center / 100% 100%; filter: saturate(.85) brightness(.62); }
