@@ -4,7 +4,7 @@ import { CHUNK, Ramp, TAU, clamp, follow } from './dsp.ts';
 import { Centre, Drive, Echo, Limiter, Sheen, Space } from './effects.ts';
 import type { Key } from './keys.ts';
 import { Skanks } from './skanks.ts';
-import { VOICES, type NoteStep, type EngineSettings, type Meters } from './settings.ts';
+import { VOICES, type NoteStep, type EngineSettings, type Meters, type Pose } from './settings.ts';
 import { Voice, type Buses } from './voice.ts';
 
 const MAX_BLOCK = 2048;
@@ -56,6 +56,18 @@ export class Engine {
   play(on: boolean) { if (on && !this.playing && this.gate === 0) this.beats.restart(); this.playing = on; }
   /** Fades out fast, then empties the voices, the echo and the reverb. */
   panic() { this.panicking = true; }
+  /** Nothing is left of a panic: a take can begin. */
+  get ready() { return !this.panicking; }
+  private empty() { for (const v of this.voices) v.shut(); this.beats.shut(); this.skanks.shut(); this.echo.clear(); this.space.clear(); }
+  pose(): Pose { return { position: this.beats.position, turns: Array.from(this.turns), gate: this.gate, open: this.voices.map((v) => v.open) }; }
+  /** Moves the rhythm to another count, without a break in the sound. */
+  seek(position: number) { this.beats.seek(position); }
+  /** Starts from `pose`, out of silence. */
+  begin(settings: EngineSettings, pose: Pose) {
+    this.empty(); this.set(settings);
+    this.voices.forEach((v, i) => v.wake(pose.open[i] ?? 0)); this.turns.set(pose.turns);
+    this.beats.seek(pose.position); this.gate = pose.gate; this.playing = true;
+  }
 
   process(l: Float32Array, r: Float32Array, frames: number) {
     const s = this.settings;
@@ -67,7 +79,7 @@ export class Engine {
       const n = Math.min(CHUNK, frames - at), dt = n / this.sr, quick = follow(dt, 0.03);
       if (this.panicking) {
         this.gate -= dt / 0.15;
-        if (this.gate <= 0) { for (const v of this.voices) v.shut(); this.beats.shut(); this.skanks.shut(); this.echo.clear(); this.space.clear(); this.panicking = false; }
+        if (this.gate <= 0) { this.empty(); this.panicking = false; }
       } else this.gate += this.playing ? dt / 2 : -dt / 0.6;
       this.gate = clamp(this.gate, 0, 1);
       this.bloom += ((s.space.bloom ? 1 : 0) - this.bloom) * follow(dt, 0.4);

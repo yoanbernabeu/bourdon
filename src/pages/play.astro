@@ -76,7 +76,11 @@ const strips = [0, 1, 2, 3, 4, 5, 6, 7];
           <div class="flex flex-col items-end justify-between py-2">
             <div class="plate at-power flex items-center gap-5">
               <p data-midi class="max-w-[170px] text-right text-[15px] leading-tight text-ash" aria-live="polite"></p>
-              <button type="button" id="record" class="rocker rocker-lacquer text-[15px]" aria-pressed="false" title="Records what you hear, as a WAV file"><i style="width:69px;height:36px"></i><span id="record-text" class="tabular-nums">Record</span></button>
+              <button type="button" id="record" class="rocker rocker-lacquer text-[15px]" aria-pressed="false" title="Records what you hear as a WAV file, and your gestures for Replay"><i style="width:69px;height:36px"></i><span id="record-text" class="tabular-nums">Record</span></button>
+              <button type="button" id="replay" class="rocker rocker-sun text-[15px]" aria-pressed="false" title="Plays your last recording again on the instrument. Touch a control to take it back. Or the L key" hidden><i style="width:69px;height:36px"></i><span id="replay-text" class="tabular-nums">Replay</span></button>
+              <button type="button" id="return" class="rocker rocker-sky text-[15px]" aria-pressed="false" title="Lit when something has left the take for your hand: gives everything back to it, softly. Or the C key" hidden><i style="width:69px;height:36px"></i>Return</button>
+              <button type="button" id="overdub" class="rocker rocker-lacquer text-[15px]" aria-pressed="false" title="On: what you touch replaces what the take did, in a copy. Or the O key" hidden><i style="width:69px;height:36px"></i>Overdub</button>
+              <button type="button" id="next" class="rocker rocker-sun text-[15px]" aria-pressed="false" title="Brings in the next take of the playlist. Or the N key" hidden><i style="width:69px;height:36px"></i>Next</button>
               <button type="button" id="autopilot" class="rocker rocker-sky text-[15px]" aria-pressed="false" title="Lets the sound wander by itself, for hours. Morph sets its pace. Or the P key"><i style="width:69px;height:36px"></i>Autopilot</button>
               <button type="button" id="power" class="rocker rocker-lacquer text-[15px]" aria-pressed="false" title="Starts and stops the sound (space bar)"><i style="width:69px;height:36px"></i>Power</button>
             </div>
@@ -114,6 +118,7 @@ const strips = [0, 1, 2, 3, 4, 5, 6, 7];
           <Dial id="chance" narrow />
           <Dial id="tempo" />
           <button type="button" id="tap" class="page-key flex items-center gap-2 text-[15px]" title="Tap the beat here, or on the B key"><span id="beat" class="jewel jewel-amber h-4 w-4"></span>Tap</button>
+          <button type="button" id="tape-open" class="page-key text-[15px]" style="padding-inline:11px" data-tape title="Your recordings and playlists: play, rename, import and export them">Tape</button>
           <button type="button" id="full" class="page-key grid place-items-center" style="padding-inline:11px" aria-pressed="false" aria-label="Full screen" title="Full screen, or the X key" hidden>
             <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="full-in" d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" /><path class="full-out" d="M7 3v4H3M17 7h-4V3M13 17v-4h4M3 13h4v4" /></svg>
           </button>
@@ -151,10 +156,69 @@ const strips = [0, 1, 2, 3, 4, 5, 6, 7];
         </section>
         <nav class="walnut-bar views small-only" aria-label="Views">
           {[['pad', 'Pad'], ['console', 'Console'], ['settings', 'Settings']].map(([view, text]) => <button type="button" class="page-key" data-view-key={view} aria-pressed="false">{text}</button>)}
+          <button type="button" class="page-key" data-tape>Tape</button>
         </nav>
       </div>
       <div class="walnut cheek relative z-2 w-9 shrink-0 rounded-l-sm"></div>
     </main>
+    <section id="tape" class="panel" aria-labelledby="tape-title" hidden>
+      <header>
+        <h2 id="tape-title">Tape</h2>
+        <div class="tape-sides" role="group" aria-label="What is shown">
+          <button type="button" class="page-key" data-side="takes" aria-pressed="true">Takes</button>
+          <button type="button" class="page-key" data-side="lists" aria-pressed="false">Playlists</button>
+        </div>
+        <button type="button" id="tape-new" class="page-key" title="Takes in a row, for a whole set" hidden>New playlist</button>
+        <button type="button" id="tape-import" class="page-key" title="Adds the takes and the playlists of a .bourdon file">Import</button>
+        <button type="button" id="tape-back" class="page-key">Back to the instrument</button>
+        <input type="file" id="tape-file" multiple hidden />
+      </header>
+      <p id="tape-empty" hidden>Nothing here yet. Press Record on the instrument, and play: your gestures are kept here, in this browser only.</p>
+      <p id="tape-none" hidden>No playlist yet. A playlist plays takes one after the other. Each one melts into the next, waits for you, or stops.</p>
+      <ul id="tape-list"></ul>
+      <div id="cut" role="group" aria-labelledby="cut-name" hidden>
+        <div class="cut-bar">
+          <h2 id="cut-name"></h2>
+          <p id="cut-says" role="status"></p>
+          <button type="button" id="cut-save" class="page-key" title="Replaces the take, in its playlists too">Save</button>
+          <button type="button" id="cut-copy-save" class="page-key" title="Keeps the take as it was, and adds this one">Save a copy</button>
+          <button type="button" id="cut-close" class="page-key">Close</button>
+        </div>
+        <div class="cut-bar">
+          <button type="button" id="cut-play" class="page-key" title="From the line (space bar)">Play</button><span id="cut-clock" class="readout tabular-nums">0:00</span>
+          <button type="button" id="cut-undo" class="page-key" title="Ctrl or ⌘ Z">Undo</button><button type="button" id="cut-redo" class="page-key" title="Ctrl or ⌘ Shift Z">Redo</button>
+          <span class="cut-gap"></span>
+          <label>Grid <select id="cut-grid" class="pick" title="Where a selection begins and ends"><option value="0">Free</option><option value="1">1/4 beat</option><option value="4">1 beat</option><option value="16">1 bar</option></select></label>
+          <label title="What was struck stays on its beat, and a fade lasts as long as before">Tempo <input type="number" id="cut-tempo" min="30" max="180" step="0.1" /> BPM</label>
+          <span class="cut-gap"></span>
+          <button type="button" id="cut-less" class="page-key" aria-label="Zoom out" title="Zoom out (Ctrl or ⌘, and the wheel)">−</button><button type="button" id="cut-more" class="page-key" aria-label="Zoom in" title="Zoom in">+</button><button type="button" id="cut-all" class="page-key" title="Shows the whole take">All</button>
+        </div>
+        <div class="cut-bar">
+          <button type="button" id="cut-copy" class="page-key" title="Ctrl or ⌘ C">Copy</button><button type="button" id="cut-paste" class="page-key" title="At the line (Ctrl or ⌘ V)">Paste</button>
+          <button type="button" id="cut-erase" class="page-key" title="The movement goes, and the time stays (Delete)">Erase</button>
+          <button type="button" id="cut-smooth" class="page-key" title="Rounds off the curves">Smooth</button>
+          <button type="button" id="cut-align" class="page-key" title="Brings throws and strikes to the closest line of the grid">Align hits</button>
+          <label title="Above 100: slower. Below: faster">Stretch <input type="number" id="cut-stretch" min="10" max="1000" value="100" /> %</label>
+          <button type="button" id="cut-out" class="page-key" title="Takes this time out of every track: what follows comes sooner">Cut out the time</button>
+          <button type="button" id="cut-draw" class="page-key" aria-pressed="false" title="Draws on a curve, once its track is unfolded">Draw</button>
+        </div>
+        <div id="cut-board">
+          <div id="cut-ruler"><canvas id="cut-time" aria-hidden="true"></canvas></div>
+          <div id="cut-rows"></div>
+          <p id="cut-none" hidden>Nothing moves in this take.</p>
+          <i id="cut-cursor" hidden></i><i id="cut-head" hidden></i>
+        </div>
+      </div>
+      <p class="tape-line"><span id="tape-says" role="status"></span> <button type="button" id="tape-undo" class="scene-text" hidden>Undo</button></p>
+      <div id="tape-deck" class="walnut-bar" role="group" aria-label="The take that is playing" hidden>
+        <button type="button" id="tape-stop" class="page-key">Stop</button>
+        <button type="button" id="tape-next" class="page-key" title="Brings in the next take of the playlist" hidden>Next</button>
+        <span id="tape-name" class="tape-name"></span>
+        <span id="tape-time" class="readout tabular-nums"></span>
+        <input type="range" id="tape-at" min="0" max="1" step="0.1" value="0" aria-label="Where the take is" />
+        <span id="tape-length" class="readout tabular-nums"></span>
+      </div>
+    </section>
     <div class="room"></div>
     <script>import '../app/main.ts';</script>
   </body>

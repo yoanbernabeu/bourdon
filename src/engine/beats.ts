@@ -125,6 +125,7 @@ export class Beats {
   /** Strikes by hand, 0 = sub to 4 = noise. Heard even when the sound is muted. */
   hit(which: number) { this.pending[which] = 1; }
   restart() { this.position = 0; this.fresh = true; }
+  seek(position: number) { this.position = position; this.fresh = position === 0; }
   shut() {
     this.pending.fill(0);
     this.subHeld = this.subHit = this.subRise = this.subAmp.value = 0;

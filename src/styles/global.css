@@ -98,6 +98,7 @@
   [data-moves] > .knob-moves { display: block; }
   /* The point of light of a movement, above. What a hand is holding stands out. */
   [data-control]:has(:active) [data-value] { color: var(--color-sun); }
+  [data-control][data-mine] [data-value] { color: #a8ecfa; }   /* has left the take for the player's hand */
   /* Autopilot's hand, in the blue of its switch: on what it turns, and on the page where it happens. */
   .knob-skirt, .fader-cap, .key-white, .key-black { transition: filter .5s; }
   [data-auto] > .knob-skirt { filter: drop-shadow(0 0 3px #8fe3f5) drop-shadow(0 0 7px #4fb9d0); }
@@ -125,6 +126,10 @@
 
   /* Rocker switch: tips the other way when on, and its lamp lights. */
   .rocker { display: grid; justify-items: center; gap: 3px; cursor: pointer; font-size: 12px; line-height: 1; color: var(--color-ink); }
+  .rocker[hidden] { display: none; }
+  [data-replay] .at-power [data-midi] { display: none; }   /* the switches of the replay take its place */
+  #next[data-asks] > i { animation: asks 1s steps(2, jump-none) infinite; }
+  @keyframes asks { from { background-image: var(--face); } to { background-image: var(--lit); filter: none; } }
   .rocker > i { transition: filter .18s; width: 40px; height: 21px; background: var(--face) center / 100% 100%; filter: saturate(.85) brightness(.62); }
   .rocker[aria-pressed='true'] > i { background-image: var(--lit); filter: drop-shadow(0 0 7px color-mix(in srgb, var(--tint), #0000 35%)); }
   .rocker-lacquer { --tint: var(--color-lacquer); --face: url('../assets/rocker-lacquer.webp'); --lit: url('../assets/rocker-lacquer-on.webp'); }
@@ -323,6 +328,56 @@
   @media (prefers-reduced-motion: no-preference) { html:has(.home) { scroll-behavior: smooth; } }
 }
 
+/* ---- The Tape view: over the front, which waits behind. ---- */
+#tape { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; padding: calc(18px + env(safe-area-inset-top)) max(calc((100vw - 1080px) / 2), 16px, env(safe-area-inset-left)) 0; }
+#tape[hidden], #tape [hidden] { display: none; }
+#tape header { display: flex; align-items: center; gap: 10px; padding-bottom: 14px; }
+#tape h2 { flex: 1; font: 24px/1 var(--font-display); color: var(--color-sun); }
+#tape .page-key { min-height: 36px; padding: 4px 12px; font-size: 15px; white-space: nowrap; touch-action: manipulation; }
+#tape .page-key:disabled { opacity: .45; cursor: default; }
+#tape-empty, #tape-none { padding: 40px 0; max-width: 34em; font-size: 18px; }
+#tape-list { flex: 1; min-height: 0; overflow: hidden auto; touch-action: pan-y; display: flex; flex-direction: column; gap: 8px; padding: 3px; }
+.take { flex: none; display: grid; grid-template-columns: 72px minmax(150px, 240px) 1fr auto; align-items: center; gap: 14px; padding: 9px 14px; border-radius: 5px; background: linear-gradient(#fff6e017, #0000), #1d1b1899; box-shadow: 0 0 0 1px #0b0a08, inset 0 1px 0 #fff6e030, 1px 3px 4px #0008; }
+.take[data-now] { box-shadow: 0 0 0 2px var(--color-sun); }
+.take .scene-name { width: 100%; height: 32px; margin: 0; }
+.take .scene-name:focus { outline: 2px solid var(--color-sun); }
+.take-about { color: var(--color-ash); font-size: 15px; }
+.take-acts { display: flex; gap: 6px; }
+.take-acts .page-key { min-width: 62px; }
+.playlist { flex: none; display: flex; flex-direction: column; }
+.inside { margin: 0 14px; padding: 10px 12px 12px; border-radius: 0 0 5px 5px; background: #100e0c80; box-shadow: 0 0 0 1px #0b0a08; }
+.item { display: grid; grid-template-columns: 62px minmax(120px, 1fr) 52px auto auto; align-items: center; gap: 12px; padding: 5px 8px; border-radius: 4px; }
+.item[data-now] { background: #f2a93b26; box-shadow: inset 3px 0 0 var(--color-sun); }
+.item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; }
+.item-pass, .item-moves, .item-foot { display: flex; align-items: center; gap: 8px; } .item-foot { flex-wrap: wrap; gap: 10px 24px; padding: 10px 8px 0; }
+#tape .pick { height: 34px; font-size: 15px; } .item-pass .pick { width: 92px; } .item-foot .pick { max-width: 260px; }
+.item-time { white-space: nowrap; } .item-time input { width: 56px; height: 34px; padding: 0 6px; border-radius: 3px; background: #0b0a09; box-shadow: 0 1px 0 #fff2; color: #ffb347; text-align: right; font-size: 16px; }
+.item-moves .page-key { padding-inline: 10px !important; }
+#tape[data-cutting] { padding-inline: 20px; } #tape[data-cutting] > :not(#cut) { display: none; }
+#cut { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 9px; padding-bottom: 14px; }
+.cut-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; } .cut-bar label { display: flex; align-items: center; gap: 7px; margin-inline: 6px; } .cut-gap { flex: 1; }
+#cut h2 { flex: none; } #cut-says { flex: 1; padding-left: 16px; color: var(--color-ash); font-size: 16px; }
+.cut-bar input { width: 74px; height: 34px; padding: 0 6px; border-radius: 3px; background: #0b0a09; box-shadow: 0 1px 0 #fff2; color: #ffb347; text-align: right; font-size: 16px; } .cut-bar input:disabled { opacity: .45; }
+#cut-board { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 5px; background: #0e0c0bd9; box-shadow: 0 0 0 1px #0b0a08, 0 1px 0 1px #fff6e02b; }
+#cut-ruler { flex: none; height: 30px; padding-left: 176px; cursor: pointer; box-shadow: 0 1px 0 #fff2; } #cut-board canvas { display: block; width: 100%; touch-action: none; }
+#cut-time { height: 30px; } #cut-rows { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-width: none; } #cut-none { position: absolute; inset: 60px 30px auto; }
+.cut-row { display: grid; grid-template-columns: 176px minmax(0, 1fr); box-shadow: inset 0 -1px 0 #ffffff14; } .cut-row > canvas { height: 46px; cursor: crosshair; } .cut-lane > canvas { height: 58px; } #cut-rows[data-drawing] .cut-lane > canvas { cursor: cell; }
+.cut-row > button { padding: 0 10px; text-align: left; cursor: pointer; background: #ffffff0a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; } .cut-row > button:hover { background: #ffffff17; } .cut-lane > button { padding-left: 30px; font-size: 14px; color: var(--color-ash); } .cut-row[data-chosen] > button { box-shadow: inset 3px 0 0 var(--color-sky); }
+.cut-row > button[aria-expanded]::before { content: '▸'; display: inline-block; width: 18px; } .cut-row > button[aria-expanded='true']::before { content: '▾'; }
+#cut-cursor, #cut-head { position: absolute; left: 0; top: 0; bottom: 0; width: 1px; background: #efe6d2aa; pointer-events: none; } #cut-head { width: 2px; background: var(--color-lacquer); box-shadow: 0 0 6px var(--color-lacquer); }
+.tape-sides { display: flex; gap: 5px; margin-right: 14px; }
+.tape-line { min-height: 46px; display: flex; align-items: center; gap: 14px; }
+.tape-line .scene-text { padding: 8px 4px; }
+#tape-deck { display: flex; align-items: center; gap: 14px; margin-inline: calc(-1 * max((100vw - 1080px) / 2, 16px)); padding: 10px max(calc((100vw - 1080px) / 2), 16px) calc(10px + env(safe-area-inset-bottom)); }
+#tape-at { flex: 1; min-width: 0; height: 32px; accent-color: var(--color-sun); cursor: pointer; }
+.tape-name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 760px) {
+  .take { grid-template-columns: 72px 1fr; gap: 8px 12px; } .take-about, .take-acts { grid-column: 1 / -1; } .take-acts .page-key { flex: 1; min-width: 0; height: 40px; }
+  #tape header { flex-wrap: wrap; } #tape header .page-key { flex: 1 1 auto; } .tape-sides { flex: 1 0 100%; order: 1; margin: 0; }
+  .inside { margin: 0; padding-inline: 4px; } .item { display: flex; flex-wrap: wrap; gap: 8px; } .item > .page-key { flex: none; width: 62px; } .item-name { flex: 1 0 calc(100% - 135px); width: 0; } .item-pass { flex: 1; } .item-moves { gap: 4px; } .item-moves .page-key { min-width: 38px; min-height: 38px; }
+  #tape h2 { font-size: 19px; } .tape-name { display: none; }
+}
+
 /* ---- Small screens ---- Outside the layers, to win over the utilities of the front.
    The same front, folded: Pad (porthole, scenes, root, levels), Console (the strips, side by side), Settings. */
 .small-only { display: none; }
@@ -335,6 +390,7 @@
 }
 @media (min-width: 1024px) { .front[data-full] main { zoom: var(--zoom); min-height: calc(100dvh / var(--zoom)); } }
 @media (max-width: 1023px) {
+  .wide-only { display: none; }
   .small-only { display: block; }
   .front { position: fixed; inset: 0; overflow: hidden; -webkit-touch-callout: none; touch-action: none; }
   .front main { min-width: 0; min-height: 0; height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); background: #1b1a17; }
@@ -370,6 +426,8 @@
 
   .views { display: flex !important; gap: 7px; padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); }
   .views .page-key { flex: 1; height: 40px; font-size: 16px; }
+
+  [data-replay] .at-power { gap: 8px; padding-inline: 12px; } [data-replay] .at-power .rocker > i { width: 44px !important; height: 23px !important; } [data-replay] .at-power .rocker { font-size: 12px; min-width: 44px; }
 
   /* What each view leaves out. */
   .front[data-view='pad'] :is(.bar, #console, .at-room, .at-midi, .at-root [data-control], .at-root .rocker) { display: none !important; }
@@ -428,6 +486,8 @@
   .front[data-view='pad'] .at-scenes { grid-row: 1; padding: 5px 12px; } .front[data-view='pad'] .at-scenes .scene-key { height: 30px; }
   .front[data-view='pad'] .at-root { grid-row: 2; padding: 5px 10px; margin-right: 186px; } .front[data-view='pad'] .piano > div { height: 58px; }
   .front[data-view='pad'] .top > div > .at-power { grid-row: 2; justify-self: end; align-self: stretch; width: 178px; justify-content: center; gap: 7px; padding: 4px 6px; } .front[data-view='pad'] .at-power .rocker { font-size: 12px; } .front[data-view='pad'] .at-power .rocker > i { width: 46px !important; height: 24px !important; }
+[data-replay] .at-power #record[aria-pressed='false'] { display: none; }
+  .front[data-replay][data-view='pad'] .top > div > .at-power { gap: 4px; } .front[data-replay][data-view='pad'] .at-power .rocker { min-width: 0; font-size: 11px; } .front[data-replay][data-view='pad'] .at-power .rocker > i { width: 36px !important; height: 19px !important; }
   .front[data-view='pad'] #levels { grid-row: 3; align-self: end; } #levels .fader { height: max(76px, 100dvh - 232px); }
   .front[data-view='settings'] .top { margin-top: 0; grid-area: 2 / 2; }
 }

@@ -1,12 +1,19 @@
 import pianoUrl from '../assets/piano.flac?url';
 import { cutPiano } from '../engine/keys.ts';
 import type { EngineSettings, Meters } from '../engine/settings.ts';
-import type { FromEngine, ToEngine } from '../engine/processor.ts';
+import type { FromEngine } from '../engine/processor.ts';
+import type { Answer, Change, Mirror, Part, ToEngine } from './reel.ts';
 import processorUrl from '../engine/processor.ts?worker&url';
 import { FRAME, header } from '../engine/wav.ts';
 
 /** On a phone: heard even when the ring switch is on silent (Safari), and room enough not to crackle. */
 const PHONE = matchMedia('(pointer: coarse)').matches;
+/** The recorded piano of the skanks, for an engine at this rate. */
+export async function decodePiano(rate: number) {
+  const file = await fetch(pianoUrl); if (!file.ok) throw new Error(String(file.status));
+  const x = await new OfflineAudioContext(1, 1, rate).decodeAudioData(await file.arrayBuffer());
+  return cutPiano(x.getChannelData(0), x.getChannelData(1));
+}
 const MAX_BYTES = 4e9;   // a WAV file cannot be larger: about four hours
 
 /** The engine on the audio thread. Needs a click before it can start (browser rule). */
@@ -14,6 +21,12 @@ export class Audio {
   onMeters: (m: Meters) => void = () => {};
   /** The recording reached the largest size a file can have. */
   onTapeEnd: () => void = () => {};
+  /** When a gesture was heard, for the take being recorded. */
+  onAnswer: (a: Answer) => void = () => {};
+  /** Where a replay is, and where its controls are. */
+  onReplay: (m: Mirror) => void = () => {};
+  /** It is over; `off`: in silence. */
+  onReplayEnd: (run: number, off: boolean) => void = () => {};
   private context: AudioContext | null = null;
   private node: AudioWorkletNode | null = null;
   private stopping = 0;
@@ -31,7 +44,13 @@ export class Audio {
       } catch (error) { void context.close(); throw error; }
       this.context = context;
       this.node = new AudioWorkletNode(context, 'bourdon', { numberOfInputs: 0, outputChannelCount: [2] });
-      this.node.port.onmessage = ({ data }: MessageEvent<FromEngine>) => ('pcm' in data ? this.collect(data.pcm, data.last) : this.onMeters(data));
+      this.node.port.onmessage = ({ data }: MessageEvent<FromEngine>) => {
+        if ('pcm' in data) this.collect(data.pcm, data.last);
+        else if ('mark' in data || 'captured' in data || 'dubbed' in data) this.onAnswer(data);
+        else if ('tape' in data) this.onReplay(data);
+        else if ('ended' in data) this.onReplayEnd(data.ended, data.off);
+        else this.onMeters(data);
+      };
       this.node.connect(context.destination);
     }
     await this.context!.resume();
@@ -44,8 +63,21 @@ export class Audio {
   }
   /** After a call or a locked screen, a phone leaves the sound suspended. */
   wake() { if (this.context && this.context.state !== 'running') void this.context.resume(); }
-  set(settings: EngineSettings) { this.send({ settings }); }
-  panic() { this.send({ panic: true }); }
+  set(settings: EngineSettings, mark?: number) { this.send({ settings, mark }); }
+  panic(mark?: number) { this.send({ panic: true, mark }); }
+  get rate() { return this.context!.sampleRate; }
+  capture(on: boolean) { this.send({ capture: on }); }
+  /** Plays takes again, in place of the sound. Null: gives the sound back to the page. */
+  replay(parts: Part[] | null, run = 0, at = 0, part = '', master = 0) { this.send(parts ? { replay: parts, run, at, part, master } : { replay: null }); }
+  /** The playlist has changed while it plays. Only the new takes go along. */
+  parts(parts: Extract<ToEngine, { parts: unknown }>['parts']) { this.send({ parts }); }
+  /** The next take of the playlist, or this one. */
+  next(part: string | null = null) { this.send({ next: part }); }
+  hold(change: Change) { this.send({ hold: change }); }
+  /** Gives controls back to the take. Null: all of them. */
+  back(ids: string[] | null = null) { this.send({ back: ids }); }
+  /** Writes what the player does over the take, until told otherwise; then it comes as an answer. */
+  dub(on: boolean) { this.send({ dub: on }); }
 
   private piano = false;
   /** Brings the recorded piano of the skanks. Without a network the computed one goes on playing. */
@@ -53,9 +85,7 @@ export class Audio {
     if (this.piano || !this.context) return;
     this.piano = true;
     try {
-      const file = await fetch(pianoUrl); if (!file.ok) throw new Error(String(file.status));
-      const x = await this.context.decodeAudioData(await file.arrayBuffer());
-      this.send({ piano: cutPiano(x.getChannelData(0), x.getChannelData(1)) });
+      this.send({ piano: await decodePiano(this.context.sampleRate) });
     } catch (error) { this.piano = false; console.warn('The recorded piano could not be loaded', error); }
   }
 

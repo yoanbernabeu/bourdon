@@ -67,4 +67,7 @@ export interface EngineSettings {
   space: { decay: number; shimmer: number; tone: number; level: number; freeze: boolean; bloom: boolean };
 }
 
+/** Where the engine stands, apart from its settings: what a replay must find again. */
+export interface Pose { position: number; turns: number[]; gate: number; open: number[] }   // position: sixteenths; turns: of each movement; open: fade of each voice
+
 export interface Meters { voices: number[]; moves: number[]; echo: number; space: number; peak: number; beats: number[]; skanks: number[]; dub: number; spring: number; pulse: number; beat: number; position: number; note: number }   // moves: where each voice's movement stands, -1..1; pulse: how far the drones are pushed back; beat: 0..1 within the current beat; position: sixteenths since the start; note: slot being played, or -1

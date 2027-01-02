@@ -7,12 +7,17 @@ import { Drums } from './drums.ts';
 import { Editor } from './editor.ts';
 import { Needle, deflect, fall, heights } from './ladder.ts';
 import { handoff } from './handoff.ts';
+import { Library, clock, give } from './library.ts';
 import { Midi } from './midi.ts';
+import { overdub } from './overdub.ts';
 import { BEATS, EDITION, Store, b, params, k, upgrade, v } from './params.ts';
 import { Coach, Hand, pad } from './pad.ts';
 import { porthole } from './porthole.ts';
 import { FACTORY, Morph, Scenes, atTempo, capture, type Scene } from './scenes.ts';
+import { alone, type Log, type Part, type Take } from './reel.ts';
 import { decode, encode } from './share.ts';
+import { Shelf, drawer, type Info, type List } from './shelf.ts';
+import { Tape } from './tape.ts';
 import { DUB, KIT, MOVE, PATTERN, SKANK, Surface, buttonTarget, faderTarget, knobTarget, soloTarget } from './surface.ts';
 
 const SAVED = 'bourdon.settings', SCENES = 'bourdon.scenes', DRUMS = 'bourdon.drums';
@@ -39,14 +44,19 @@ const autopilot = new Autopilot(store, () => FACTORY.map((_, i) => scenes.get(i)
 const audio = live?.audio ?? new Audio();
 const hand = live?.hand ?? new Hand();
 let settings = store.settings();
-const send = () => audio.set(hand.lean(settings));
+const tape = new Tape(store, hand);
+function send() {
+  if (!tape.playing) return audio.set(hand.lean(settings), tape.note());
+  const mine = tape.touched(); if (mine) audio.hold(mine);   // the take goes on with the rest
+  if (tape.released) giveBack(['hand']);
+}
 let meters: Meters = { voices: Array(VOICES).fill(0), moves: Array(VOICES).fill(0), echo: 0, space: 0, peak: 0, beats: [0, 0, 0, 0, 0], skanks: STABS.map(() => 0), dub: 0, spring: 0, pulse: 0, beat: 0.5, position: 0, note: -1 };
 let power = false, problem = '';
 let started = false;   // a rhythm has been heard, or the player has set the tempo, since Power: from then on only the knob and Tap change it
 
 function silence() {
-  morph.cancel(); autopilot.drop();
-  audio.panic();
+  stopReplay(); morph.cancel(); autopilot.drop();
+  audio.panic(tape.note(true));
   for (let i = 0; i < VOICES; i++) store.set(v(i, 'mute'), 1);
   for (let i = 0; i < 5; i++) store.set(b(i, 'mute'), 1);
   STABS.forEach((_, i) => store.set(k(i, 'mute'), 1));
@@ -120,6 +130,7 @@ function draw() {
     c.slider.toggleAttribute('data-choice', Boolean(p.steps));
     c.el.toggleAttribute('data-idle', surface.page === MOVE && c.row < 2 && c.strip >= 0 && c.strip < VOICES && store.plain(`v${c.strip + 1}.depth`) < 0.01 || surface.page === DUB && (c.row === 1 || c.row === 2) && c.strip >= 0 && c.strip < VOICES && store.plain(k(c.strip, 'mod')) === 0);
     c.slider.toggleAttribute('data-auto', power && autopilot.moves(id));
+    c.el.toggleAttribute('data-mine', tape.holds(id));
     if (c.label) c.label.textContent = p.label;
     if (c.value) c.value.textContent = text;
     const waits = c.strip < 0 ? null : surface.waiting(c.strip, c.row);
@@ -147,8 +158,8 @@ function draw() {
   for (const b of all('[data-page]')) b.toggleAttribute('data-auto', power && busyOn(Number(b.dataset.page)));
   for (const b of all('[data-page]')) b.setAttribute('aria-pressed', String(Number(b.dataset.page) === surface.page));
   for (const n of all('[data-note]')) n.textContent = surface.page < KIT ? store.note(Number(n.dataset.note)) : surface.page < SKANK && n.dataset.note === '0' ? store.subNote() : '';
-  $('page-hint').textContent = (offered && 'Someone sent you this scene. Save it to keep it.') || (pointed >= 0 && scenes.get(pointed).about) || (power && autopilot.says) || PAGE_HINTS[surface.page]!;
-  const chords = surface.page === SKANK && pointed < 0 && !offered;
+  $('page-hint').textContent = (offered && 'Someone sent you this scene. Save it to keep it.') || (pointed >= 0 && scenes.get(pointed).about) || replaySays() || (power && autopilot.says) || PAGE_HINTS[surface.page]!;
+  const chords = surface.page === SKANK && pointed < 0 && !offered && !replaySays();
   $('chords').hidden = !chords; $('page-hint').hidden = chords; $<HTMLSelectElement>('chord').value = String(store.plain('chord'));
   for (const el of all('[data-scene]')) {
     const i = Number(el.dataset.scene), s = scenes.get(i);
@@ -170,12 +181,20 @@ function draw() {
   const back = offered ? '' : undo ? 'Undo' : scenes.slots[scenes.current] ? 'Restore' : '';
   $('scene-back').hidden = !back || asking; $('scene-back').textContent = back;
   $('scene-back').title = undo ? 'Bring back the scene as it was' : 'Bring back the original scene of this number';
-  $('record').setAttribute('aria-pressed', String(recording)); $('autopilot').setAttribute('aria-pressed', String(autopilot.on));
+  $('record').setAttribute('aria-pressed', String(recording));
+  $('replay').hidden = recording && !tape.playing || !shelf.infos.length; $('replay').setAttribute('aria-pressed', String(tape.playing));
+  $('replay-text').textContent = tape.playing ? clock(tape.time) : 'Replay'; $('autopilot').setAttribute('aria-pressed', String(autopilot.on));
+  const ahead = tape.playing && playing ? following() : null, asks = tape.state === 'wait' || tape.state === 'silent';
+  document.body.toggleAttribute('data-replay', tape.playing); $('autopilot').hidden = tape.playing;
+  $('return').hidden = !tape.playing; $('return').setAttribute('aria-pressed', String(tape.mine));
+  $('overdub').hidden = !tape.playing || playing !== null; $('overdub').setAttribute('aria-pressed', String(tape.dubbing));
+  $('next').hidden = !ahead; $('next').toggleAttribute('data-asks', asks); $('next').setAttribute('aria-pressed', String(tape.state === 'due' || tape.state === 'cross'));
   $('console').toggleAttribute('data-editing', surface.page === PATTERN);
+  library.draw();
   if (surface.page === PATTERN) editor.draw();
   $('power').setAttribute('aria-pressed', String(power));
   document.body.toggleAttribute('data-on', power); document.body.toggleAttribute('data-new', !power && !scenes.now && !offered);
-  $('hint').textContent = problem || (offered ? `${touch.matches ? 'Tap' : 'Click'} to hear it` : '') || hint() || (power ? coach.text : '');
+  $('hint').textContent = problem || (ahead && asks ? `Next brings ${ahead.info.name}` : '') || (offered ? `${touch.matches ? 'Tap' : 'Click'} to hear it` : '') || hint() || (power ? coach.text : '');
   for (const b of all('[data-view-key]')) b.setAttribute('aria-pressed', String(b.dataset.viewKey === document.body.dataset.view));
 }
 // On a small screen the front folds into three views. The porthole is a pad on every screen.
@@ -269,7 +288,8 @@ async function setPower(on: boolean) {
   power = on; problem = ''; started = on && store.inTime();
   refresh(); void stayAwake();
   if (!power) {
-    autopilot.drop();
+    autopilot.drop(); stopReplay();
+    if (tape.capturing) { tape.end(true); audio.capture(false); }
     if (recording) setTimeout(endRecording, 650);   // with the fade
     return audio.stop();
   }
@@ -291,6 +311,7 @@ let shared = '', sharedTimer = 0;     // what the Share button answers
 
 /** Goes to a scene over MORPH seconds, or in 3 when there is only silence to leave. */
 function launch(slot: number, scene = scenes.get(slot)) {
+  stopReplay();
   const silent = !power || hint() !== '', steady = power && started;
   if (!power) void setPower(true);
   scenes.current = surface.scene = slot; scenes.guest = slot < 0 ? scene : null;
@@ -305,6 +326,7 @@ function launch(slot: number, scene = scenes.get(slot)) {
     incoming = done ? null : next;
   };
   incoming = drums ?? null;
+  tape.announce(scene.name, silent ? 3 : store.plain('morph'));
   bring(silent);
   morph.start(steady ? atTempo(values, store.plain('tempo'), true) : values, silent ? 3 : store.plain('morph'), performance.now() / 1000, silent);
   if (autopilot.on) autopilot.home(performance.now() / 1000, slot, values);
@@ -410,6 +432,7 @@ function toggleAutopilot() {
   problem = '';
   if (autopilot.on) autopilot.stop();
   else {
+    stopReplay();
     if (offered) playOffer();
     else if (quiet()) { const calm = FACTORY.flatMap((s, i) => (s.values[b(1, 'level')] ? [] : [i])); launch(scenes.current >= 0 ? scenes.current : calm[Math.floor(calm.length * Math.random())]!); keepScenes(); }
     else if (!power) void setPower(true);
@@ -427,22 +450,138 @@ let recording = false;
 async function endRecording() {
   if (!recording) return;
   recording = false; requestDraw();
+  if (tape.capturing) { tape.end(false); audio.capture(false); }
   const file = await audio.finish();
   if (!file) return;
-  const d = new Date(), two = (n: number) => String(n).padStart(2, '0'), a = document.createElement('a');
-  a.href = URL.createObjectURL(file);
-  a.download = `Bourdon ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}h${two(d.getMinutes())}m${two(d.getSeconds())}.wav`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  const d = new Date(), two = (n: number) => String(n).padStart(2, '0');
+  give(file, `Bourdon ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}h${two(d.getMinutes())}m${two(d.getSeconds())}.wav`);
 }
 async function toggleRecording() {
   if (recording) return endRecording();
   if (!power) await setPower(true);
   if (!power) return;
-  audio.record(); recording = true; requestDraw();
+  audio.record(); recording = true;
+  if (!tape.playing) { began = { name: scenes.now?.name ?? 'Take', date: Date.now() }; tape.begin(audio.rate); audio.capture(true); }   // over a replay, the sound alone
+  requestDraw();
 }
 $('record').addEventListener('click', () => void toggleRecording());
 audio.onTapeEnd = () => void endRecording();
+
+// ---- Replay -----------------------------------------------------------------------------------------------------
+
+const shelf = new Shelf(drawer());
+let began = { name: 'Take', date: 0 };
+/** What Replay plays: the last take or playlist recorded or played. */
+let current: string | null = null;
+/** The playlist that is playing, and the places the audio thread knows. */
+let playing: { list: List; known: Set<string> } | null = null;
+/** The take that is heard. */
+let heard: Info | null = null;
+/** The take under an overdub, and the name of the copy to come. */
+let under: { take: Take; name: string } | null = null;
+const library = new Library(shelf, {
+  now: () => (tape.playing && heard ? { id: heard.id, time: tape.time, ...(playing && { list: playing.list.id, key: tape.part }) } : null),
+  play: (info, at, draft) => void play(info, at, draft), stop: endReplay, changed: () => requestDraw(),
+  playList: (list, key) => void playList(list, key), next: (key) => audio.next(key), relay: (list) => void relay(list),
+  renew: (list, take) => { if (playing?.list.id === list.id) { for (const x of list.items) if (x.take === take && x.key !== tape.part) playing.known.delete(x.key); void relay(list); } },
+});
+void shelf.load().then(() => requestDraw());
+audio.onAnswer = (a) => {
+  if ('dubbed' in a) return keepDub(a.dubbed);
+  if (tape.answer(a)) { current = library.add(began.name, began.date, tape.take!).id; library.list(); }
+};
+audio.onReplay = (m) => {
+  if (!tape.playing || m.tape[0] !== tape.run) return;
+  const other = m.part !== tape.part; tape.follow(m);
+  if (other && playing) { const at = shelf.items(playing.list).find((x) => x.item.key === m.part); if (at) { heard = at.info; scenes.guest = { ...scenes.guest!, name: heard.name }; } }
+  requestDraw();
+};
+audio.onReplayEnd = (run, off) => { if (!tape.playing || run !== tape.run) return; stopReplay(); if (off) void setPower(false); requestDraw(); };
+async function toggleReplay() {
+  if (tape.playing) return endReplay();
+  if (recording) return;
+  const list = shelf.lists.find((x) => x.id === current && shelf.items(x).length); if (list) return playList(list);
+  const info = shelf.infos.find((x) => x.id === current) ?? shelf.infos[0]; if (info) await play(info);
+}
+let asked = 0;
+/** Plays a take again: the same gestures, at the same moments. What the player touches meanwhile is theirs. `at`: where to begin, in seconds. */
+const play = (info: Info, at = 0, draft?: Take) => roll(info.id, async () => { const take = draft ?? await shelf.take(info.id); return take ? alone(take) : []; }, null, at);
+/** Plays takes one after the other. `key`: the place where it begins. */
+const playList = (list: List, key = '') => roll(list.id, () => shelf.parts(list), list, 0, key);
+async function roll(id: string, fetch: () => Promise<Part[]>, list: List | null, at: number, key = '') {
+  if (tape.capturing) return library.say('Stop the recording first');
+  const mine = ++asked;
+  problem = ''; dismiss();
+  if (!power) await setPower(true);
+  if (!power) return library.say(problem);
+  const parts = await fetch().catch(() => []), first = parts.find((p) => p.key === key) ?? parts[0];
+  if (mine !== asked || !power || tape.capturing) return;
+  const info = shelf.infos.find((x) => x.id === (list ? list.items.find((i) => i.key === first?.key)?.take : id));
+  if (!first || !info) { problem = `This ${list ? 'playlist' : 'take'} could not be read`; library.say(problem); return requestDraw(); }
+  if (tape.playing) { endDub(); tape.stop(); }   // another one, or another place
+  morph.cancel(); clearInterval(crossing); incoming = null; autopilot.drop();
+  if (hand.held) porthold.free();
+  const { take } = first;
+  asking = false; scenes.current = surface.scene = -1; scenes.guest = { name: info.name, about: '', values: take.values, drums: take.drums };
+  current = id; heard = info; playing = list && { list, known: new Set(parts.map((p) => p.key)) };
+  tape.start(take, at, first.key); audio.replay(parts, tape.run, at, first.key, store.get('master'));
+  refresh();
+}
+/** The sound stays where the take has brought it, and is the player's again. */
+function stopReplay() {
+  asked++;
+  if (!tape.playing) return;
+  endDub(); tape.stop(); audio.replay(null); playing = heard = null;
+  settings = store.settings(); send(); if (!hand.busy && (hand.x || hand.y)) porthold.free();   // the lean of the take fades away
+  requestDraw();
+}
+/** Asked by the player. In the silence between two takes, nothing must come back. */
+function endReplay() { const silent = tape.playing && tape.state === 'silent'; stopReplay(); if (silent) void setPower(false); }
+$('replay').addEventListener('click', () => void toggleReplay());
+
+/** The take after the one that is heard. */
+function following() { const items = playing ? shelf.items(playing.list) : []; return items[items.findIndex((x) => x.item.key === tape.part) + 1] ?? null; }
+function replaySays() {
+  if (!tape.playing) return '';
+  if (!playing) return tape.dubbing ? 'What you touch replaces what the take did, in a copy' : '';
+  const items = shelf.items(playing.list), i = items.findIndex((x) => x.item.key === tape.part), next = following()?.info.name, name = heard?.name ?? '';
+  if (tape.state === 'due') return 'It comes in with the bar';
+  if (tape.state === 'cross') return `${name} comes in`;
+  if (tape.state === 'wait') return `The last sound of ${name} holds. Next brings ${next}`;
+  if (tape.state === 'silent') return `Silence. Next brings ${next}`;
+  return `${playing.list.name}, ${i + 1} of ${items.length}.${next ? ` Then ${next}` : ''}`;
+}
+/** A playlist edited while it plays: the audio thread gets the new order, and the takes it does not have. */
+let relays = 0;
+async function relay(list: List) {
+  if (playing?.list.id !== list.id) return;
+  const mine = ++relays, { run } = tape, parts = await shelf.parts(list);
+  if (mine !== relays || !tape.playing || tape.run !== run || !playing) return;
+  const { known } = playing; playing.list = list;
+  audio.parts(parts.map(({ take, ...p }) => (known.has(p.key) ? p : { ...p, take }))); playing.known = new Set(parts.map((p) => p.key));
+  requestDraw();
+}
+function next() { if (tape.playing && following()) audio.next(); }
+$('next').addEventListener('click', next);
+
+/** What has left the take goes back to it, softly. */
+function giveBack(ids?: string[]) { if (!tape.playing) return; tape.back(ids); audio.back(ids); requestDraw(); }
+$('return').addEventListener('click', () => giveBack());
+
+function toggleOverdub() {
+  if (!tape.playing || playing) return;
+  if (tape.dubbing) return endDub();
+  under = { take: tape.take!, name: heard!.name }; tape.dubbing = true; audio.dub(true); requestDraw();
+}
+function endDub() { if (tape.dubbing) { tape.dubbing = false; audio.dub(false); requestDraw(); } }
+/** The take itself is never changed: what was done over it goes into a copy, which Replay plays next. */
+function keepDub(log: Log) {
+  if (!under) return;
+  const { take, name } = under; under = null;
+  if (!log.notes.some((n) => n.set?.length || n.drums || n.hand)) return library.say('Nothing was touched: no copy was made');
+  const info = library.add(name, Date.now(), overdub(take, log)); current = info.id; library.list(); library.say(`${info.name} holds what you have just played`);
+}
+$('overdub').addEventListener('click', toggleOverdub);
 addEventListener('beforeunload', (e) => { if (recording) e.preventDefault(); });
 
 // ---- Full screen ------------------------------------------------------------------------------------------------
@@ -499,8 +638,13 @@ addEventListener('keydown', (e) => {
   else if (n >= 0 && n < VOICES) store.toggle(buttonTarget(surface.page, n, false));
   else if (e.code === 'KeyB') tap();
   else if (e.code === 'KeyR') void toggleRecording();
+  else if (e.code === 'KeyL') void toggleReplay();
+  else if (e.code === 'KeyN') next();
+  else if (e.code === 'KeyO') toggleOverdub();
+  else if (e.code === 'KeyC') giveBack();
   else if (e.code === 'KeyP') toggleAutopilot();
   else if (e.code === 'KeyX') toggleFull();
+  else if (e.key === 'Escape' && library.open) library.show(false);
   else if (e.key === 'Escape' && asking) { asking = false; requestDraw(); }
   else if (e.key === 'Escape' && hand.held) porthold.free();
 });
@@ -548,7 +692,7 @@ audio.onMeters = (m) => {
   if (!climbing && power) { climbing = true; last = performance.now(); requestAnimationFrame(climb); }
   if (m.peak > 0.885) limit = performance.now();
   const t = audio.recorded;
-  $('record-text').textContent = recording && t !== null ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : 'Record';
+  $('record-text').textContent = recording && t !== null ? clock(t) : 'Record';
   $('beat').toggleAttribute('data-lit', power && m.beat < 0.18);
   $('peak').toggleAttribute('data-lit', performance.now() - limit < 200);
 };

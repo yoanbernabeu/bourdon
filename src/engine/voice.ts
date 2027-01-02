@@ -69,6 +69,9 @@ export class Voice {
   /** Closes the voice at once (used while the output is silent). */
   shut() { this.open = 0; this.swell = 0; this.gainL.value = this.gainR.value = 0; }
 
+  /** Starts again from silence, `open` being where its fade stood. The level comes up in a few hundredths of a second. */
+  wake(open: number) { this.shut(); this.open = open; this.level = 0; this.pitch = Number.NaN; }
+
   /** A slow, endless wandering between -1 and 1; each `k` (0 to 127) has its own. */
   private wander(k: number, seconds: number) {
     if (((this.turn + k) & 7) !== 0) return this.wandered[k]!;   // slow enough to be worked out one time in eight
