@@ -28,6 +28,38 @@ The drone holds the room, the skanks strike on top of it, in the same tuning. **
 
 On these two pages, strips 7 and 8 are the echo and the spring of the skanks alone. Everywhere else, they are the echo and the reverb of the drones.
 
+## Tape: replay and edit a session
+
+A **take** keeps your gestures, not the sound: where every control was, then everything that moved, and when. The instrument plays it again for real, so you can step in at any time.
+
+**Record.** Press Record and play. Press it again and you get two things: the WAV file, and a take on the Tape page. Press **Replay** to hear the take; the controls move by themselves.
+
+**Step in.** While a take plays, whatever you touch is yours and the rest goes on. **Return** gives it back to the take, softly. With **Overdub** on, what you touch replaces what the take did, in a copy: the original never changes. Overdub works on a single take, not in a playlist.
+
+**Chain takes.** Under Tape > Playlists, choose what happens after each take, and over how many seconds:
+
+| After a take | What happens |
+|---|---|
+| Morph | It melts into the next one, in time if both have a beat |
+| Wait | Its last sound holds until you press Next |
+| Stop | It fades out, and the next one waits for Next |
+
+After the last take, the sound holds or stops.
+
+**Edit.** On a large screen, Tape > Takes > Edit opens the take on a timeline. Only what moved is shown; click the name of a track to unfold its curves.
+
+- Drag across the tracks to select, then drag the selection to move it, or hold Alt to copy it. Clicking a scene selects everything that moved while it came in.
+- Copy, paste, erase, smooth or stretch the selection, or cut that time out of every track.
+- Draw on an unfolded curve, or raise and lower the selected ones with the up and down arrows.
+- Set the grid to a quarter of a beat, a beat or a bar, and **Align hits** brings throws and strikes onto it.
+- Change the tempo: what was struck stays on its beat, and fades last as long as before.
+
+Space plays the edited version. Nothing is written before **Save**, which also changes the take in its playlists; **Save a copy** keeps the original. The drum grid can be moved and copied here, but its steps cannot be edited.
+
+**Share.** Export gives a `.bourdon` file, for one take or a playlist with all its takes; Import opens it on any computer or phone. WAV makes a sound file without playing the take.
+
+Takes stay in your browser, and clearing the site's data removes them: export the ones you care about. A replay is the same performance, not the same file to the last bit. The WAV is the exact record.
+
 ## Run it
 
 You need Node.js 24.

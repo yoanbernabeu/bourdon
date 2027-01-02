@@ -16,6 +16,7 @@ export const QUESTIONS = [
   ['Can it play by itself?', 'Yes. Autopilot turns the controls slowly, a few at a time, for as long as you leave it on. What you touch stays yours for a few minutes before it moves on.'],
   ['Can I mix drone and dub?', 'Yes. The Skank page strikes chords over the drone, in time with the drums, and the Dub page adds a phaser, an echo on the beat and a spring. Piano on Backbeat at 140 BPM is a good start.'],
   ['Can I record what I play?', 'Yes. Press Record and you get a 24-bit stereo WAV file, up to about four hours long. It is made on your own device.'],
+  ['Can I replay or edit a session?', 'Yes. A recording also keeps your gestures, as a take on the Tape page. Replay it on the instrument and take a control back while it plays, chain takes into a playlist, or edit the gestures on a timeline, on a large screen. A take can be saved as a file that someone else can open and play.'],
   ['Is anything sent to a server?', 'No sound and no settings. The engine runs on your device and your scenes stay in your browser. When you share one, the whole scene is written in the link itself.'],
 ] as const;
 
@@ -36,7 +37,7 @@ export const app = (site: URL) => ({
   applicationCategory: 'MultimediaApplication', applicationSubCategory: 'Drone synthesizer', operatingSystem: 'Any', browserRequirements: 'Requires JavaScript and Web Audio. MIDI control requires Chrome or Edge.',
   author: MAKER, inLanguage: 'en', isAccessibleForFree: true, offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' },
   image: new URL('/preview.jpg', site).href, screenshot: new URL('/preview-play.jpg', site).href,
-  featureList: ['Six drone voices with eight sound sources: saw, organ, string, air, bowl, reed, choir and hum', 'Pure or equal tuning, with adjustable beating between voices', 'Eight scenes that cross into each other over up to three minutes', 'Autopilot that evolves the sound by itself', 'Echo, reverb with freeze and shimmer, drums and sub bass', 'Six skank stabs for dub, from a grand piano to a tonewheel organ with its turning cabinet, struck in time and thrown into the echo', 'Phaser, flanger, chorus, pan or wah on each skank, with a tempo-synced dub echo and a spring reverb', 'WAV recording, 24-bit stereo', 'Scenes shared as links, with no upload', 'Akai MIDImix control with its factory settings'],
+  featureList: ['Six drone voices with eight sound sources: saw, organ, string, air, bowl, reed, choir and hum', 'Pure or equal tuning, with adjustable beating between voices', 'Eight scenes that cross into each other over up to three minutes', 'Autopilot that evolves the sound by itself', 'Echo, reverb with freeze and shimmer, drums and sub bass', 'Six skank stabs for dub, from a grand piano to a tonewheel organ with its turning cabinet, struck in time and thrown into the echo', 'Phaser, flanger, chorus, pan or wah on each skank, with a tempo-synced dub echo and a spring reverb', 'WAV recording, 24-bit stereo', 'Takes that keep the gestures of a session, to replay, overdub, chain into playlists, edit on a timeline and share as files', 'Scenes shared as links, with no upload', 'Akai MIDImix control with its factory settings'],
 });
 
 /** The same in plain text, for language models: /llms.txt. */
