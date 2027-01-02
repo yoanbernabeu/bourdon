@@ -481,8 +481,9 @@ let heard: Info | null = null;
 let under: { take: Take; name: string } | null = null;
 const library = new Library(shelf, {
   now: () => (tape.playing && heard ? { id: heard.id, time: tape.time, ...(playing && { list: playing.list.id, key: tape.part }) } : null),
-  play: (info, at) => void play(info, at), stop: endReplay, changed: () => requestDraw(),
+  play: (info, at, draft) => void play(info, at, draft), stop: endReplay, changed: () => requestDraw(),
   playList: (list, key) => void playList(list, key), next: (key) => audio.next(key), relay: (list) => void relay(list),
+  renew: (list, take) => { if (playing?.list.id === list.id) { for (const x of list.items) if (x.take === take && x.key !== tape.part) playing.known.delete(x.key); void relay(list); } },
 });
 void shelf.load().then(() => requestDraw());
 audio.onAnswer = (a) => {
@@ -504,7 +505,7 @@ async function toggleReplay() {
 }
 let asked = 0;
 /** Plays a take again: the same gestures, at the same moments. What the player touches meanwhile is theirs. `at`: where to begin, in seconds. */
-const play = (info: Info, at = 0) => roll(info.id, async () => { const take = await shelf.take(info.id); return take ? alone(take) : []; }, null, at);
+const play = (info: Info, at = 0, draft?: Take) => roll(info.id, async () => { const take = draft ?? await shelf.take(info.id); return take ? alone(take) : []; }, null, at);
 /** Plays takes one after the other. `key`: the place where it begins. */
 const playList = (list: List, key = '') => roll(list.id, () => shelf.parts(list), list, 0, key);
 async function roll(id: string, fetch: () => Promise<Part[]>, list: List | null, at: number, key = '') {

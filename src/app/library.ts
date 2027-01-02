@@ -7,6 +7,7 @@ import { alone, type Part, type Take } from './reel.ts';
 import { lasts } from './render.ts';
 import type { Rendered } from './render.worker.ts';
 import type { Info, List, Shelf } from './shelf.ts';
+import { Timeline } from './timeline.ts';
 
 export const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 /** Saves a file on the computer of the player. */
@@ -19,13 +20,16 @@ export function give(file: Blob, name: string) {
 export interface Deck {
   /** Which take is heard, and how far; in which playlist, and at which place. */
   now(): { id: string; time: number; list?: string; key?: string } | null;
-  play(info: Info, at?: number): void; stop(): void;
+  /** `draft`: the take as it is being edited. */
+  play(info: Info, at?: number, draft?: Take): void; stop(): void;
   /** `key`: the place where it begins. */
   playList(list: List, key?: string): void;
   /** Brings in the next take of the playlist, or the one at this place. */
   next(key?: string): void;
   /** A playlist was edited: it may be the one that is playing. */
   relay(list: List): void;
+  /** A take of this playlist has been edited. */
+  renew(list: List, take: string): void;
   /** The list has changed. */
   changed(): void;
 }
@@ -37,6 +41,7 @@ export class Library {
   private rows = new Map<string, { el: HTMLElement; play: HTMLButtonElement; wav: HTMLButtonElement }>();
   private job: { id: string; worker: Worker | null; done: number } | null = null;
   private undo: (() => string) | null = null; private timer = 0; private sliding = false; private sure = '';
+  private timeline: Timeline;
   private side: 'takes' | 'lists' = 'takes'; private playlists: Playlists;
 
   constructor(shelf: Shelf, deck: Deck) {
@@ -45,6 +50,11 @@ export class Library {
       say: (text) => this.say(text), offer: (text, undo) => this.say(text, undo), list: () => this.list(), gone: (list) => { if (this.job?.id === list.id) this.cancel(); },
       sound: (list) => { if (this.job?.id === list.id) this.cancel(); else void this.wav(list.id, list.name, () => shelf.parts(list), list.hold); },
       export: (list) => void this.exportList(list),
+    });
+    this.timeline = new Timeline({
+      time: (id) => { const now = this.alone(); return now?.id === id ? now.time : null; }, play: (info, at, take) => deck.play(info, at, take), stop: () => { if (this.alone()) deck.stop(); },
+      save: async (info, take) => { const ok = await shelf.replace(info, take); for (const x of shelf.using(info)) deck.renew(x, info.id); return ok; },
+      copy: (name, take) => { const info = this.add(name, Date.now(), take); this.say(`${info.name} is added`); }, closed: () => this.list(),
     });
     for (const el of document.querySelectorAll<HTMLElement>('[data-side]')) el.addEventListener('click', () => { this.side = el.dataset.side as 'takes' | 'lists'; this.list(); });
     $('tape-new').addEventListener('click', () => this.playlists.create());
@@ -91,14 +101,15 @@ export class Library {
     about.textContent = `${clock(info.length)}${info.date ? ` · ${new Date(info.date).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}` : ''}${this.shelf.fragile(info.id) ? ' · not kept by the browser, export it' : ''}`;
     const play = button('Play', 'Plays it on the instrument', () => (this.alone()?.id === info.id ? this.deck.stop() : this.deck.play(info)));
     const wav = button('WAV', 'Makes a sound file, without playing it', () => (this.job?.id === info.id ? this.cancel() : this.wav(info.id, info.name, async () => { const take = await shelf.take(info.id); return take ? alone(take) : []; })));
-    acts.append(wav, button('Export', 'Saves a .bourdon file: whoever opens it can play it on the instrument', () => this.export(info)),
+    const edit = button('Edit', 'Shows its gestures along the time: move, erase, copy, smooth, change the tempo', async () => { const take = await this.fetch(info); if (!take) return; if (this.alone()?.id === info.id) this.deck.stop(); this.timeline.show(info, take); }); edit.classList.add('wide-only');
+    acts.append(edit, wav, button('Export', 'Saves a .bourdon file: whoever opens it can play it on the instrument', () => this.export(info)),
       button('Copy', 'Makes a second one', () => this.copy(info)), button('Delete', 'Removes it. Can be undone for a while', () => this.remove(info)));
     el.append(play, name, about, acts); this.rows.set(info.id, { el, play, wav });
     return el;
   }
   draw() {
     if (!this.open) return;
-    const now = this.deck.now(), { job } = this;
+    const now = this.deck.now(), { job } = this; this.timeline.draw();
     if (this.side === 'lists') this.playlists.draw(job);
     for (const [id, { el, play, wav }] of this.rows) {
       const on = this.alone()?.id === id;

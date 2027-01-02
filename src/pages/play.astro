@@ -176,6 +176,39 @@ const strips = [0, 1, 2, 3, 4, 5, 6, 7];
       <p id="tape-empty" hidden>Nothing here yet. Press Record on the instrument, and play: your gestures are kept here, in this browser only.</p>
       <p id="tape-none" hidden>No playlist yet. A playlist plays takes one after the other. Each one melts into the next, waits for you, or stops.</p>
       <ul id="tape-list"></ul>
+      <div id="cut" role="group" aria-labelledby="cut-name" hidden>
+        <div class="cut-bar">
+          <h2 id="cut-name"></h2>
+          <p id="cut-says" role="status"></p>
+          <button type="button" id="cut-save" class="page-key" title="Replaces the take, in its playlists too">Save</button>
+          <button type="button" id="cut-copy-save" class="page-key" title="Keeps the take as it was, and adds this one">Save a copy</button>
+          <button type="button" id="cut-close" class="page-key">Close</button>
+        </div>
+        <div class="cut-bar">
+          <button type="button" id="cut-play" class="page-key" title="From the line (space bar)">Play</button><span id="cut-clock" class="readout tabular-nums">0:00</span>
+          <button type="button" id="cut-undo" class="page-key" title="Ctrl or ⌘ Z">Undo</button><button type="button" id="cut-redo" class="page-key" title="Ctrl or ⌘ Shift Z">Redo</button>
+          <span class="cut-gap"></span>
+          <label>Grid <select id="cut-grid" class="pick" title="Where a selection begins and ends"><option value="0">Free</option><option value="1">1/4 beat</option><option value="4">1 beat</option><option value="16">1 bar</option></select></label>
+          <label title="What was struck stays on its beat, and a fade lasts as long as before">Tempo <input type="number" id="cut-tempo" min="30" max="180" step="0.1" /> BPM</label>
+          <span class="cut-gap"></span>
+          <button type="button" id="cut-less" class="page-key" aria-label="Zoom out" title="Zoom out (Ctrl or ⌘, and the wheel)">−</button><button type="button" id="cut-more" class="page-key" aria-label="Zoom in" title="Zoom in">+</button><button type="button" id="cut-all" class="page-key" title="Shows the whole take">All</button>
+        </div>
+        <div class="cut-bar">
+          <button type="button" id="cut-copy" class="page-key" title="Ctrl or ⌘ C">Copy</button><button type="button" id="cut-paste" class="page-key" title="At the line (Ctrl or ⌘ V)">Paste</button>
+          <button type="button" id="cut-erase" class="page-key" title="The movement goes, and the time stays (Delete)">Erase</button>
+          <button type="button" id="cut-smooth" class="page-key" title="Rounds off the curves">Smooth</button>
+          <button type="button" id="cut-align" class="page-key" title="Brings throws and strikes to the closest line of the grid">Align hits</button>
+          <label title="Above 100: slower. Below: faster">Stretch <input type="number" id="cut-stretch" min="10" max="1000" value="100" /> %</label>
+          <button type="button" id="cut-out" class="page-key" title="Takes this time out of every track: what follows comes sooner">Cut out the time</button>
+          <button type="button" id="cut-draw" class="page-key" aria-pressed="false" title="Draws on a curve, once its track is unfolded">Draw</button>
+        </div>
+        <div id="cut-board">
+          <div id="cut-ruler"><canvas id="cut-time" aria-hidden="true"></canvas></div>
+          <div id="cut-rows"></div>
+          <p id="cut-none" hidden>Nothing moves in this take.</p>
+          <i id="cut-cursor" hidden></i><i id="cut-head" hidden></i>
+        </div>
+      </div>
       <p class="tape-line"><span id="tape-says" role="status"></span> <button type="button" id="tape-undo" class="scene-text" hidden>Undo</button></p>
       <div id="tape-deck" class="walnut-bar" role="group" aria-label="The take that is playing" hidden>
         <button type="button" id="tape-stop" class="page-key">Stop</button>

@@ -44,6 +44,11 @@ export class Shelf {
     return { info, kept: this.drawer.put(info, take).then(() => { this.loose.delete(id); return true; }, () => false) };
   }
   rename(info: Info, name: string) { info.name = tidy(name); return this.loose.has(info.id) ? Promise.resolve() : this.drawer.put(info); }
+  /** A take has been edited: its playlists play it as it is now. Says whether the browser has kept it. */
+  async replace(info: Info, take: Take) {
+    const was = info.length; info.length = take.length;
+    try { await this.drawer.put(info, take); this.loose.delete(info.id); return true; } catch { if (this.loose.has(info.id)) this.loose.set(info.id, take); else info.length = was; return false; }
+  }
   /** Gives back the take, for an undo. Null when it could not be read: then nothing is removed. */
   async remove(info: Info): Promise<Take | null> {
     const take = await this.take(info.id); if (!take) return null;
