@@ -32,7 +32,7 @@ On these two pages, strips 7 and 8 are the echo and the spring of the skanks alo
 
 A **take** keeps your gestures, not the sound: where every control was, then everything that moved, and when. The instrument plays it again for real, so you can step in at any time.
 
-**Record.** Press Record and play. Press it again and you get two things: the WAV file, and a take on the Tape page. Press **Replay** to hear the take; the controls move by themselves.
+**Record.** Press Record and play. If the sound is off, Record waits: pick a scene or press Power, and the take begins with the first note. Press it again and you get two things: the WAV file, and a take on the Tape page. Press **Replay** to hear the take; the controls move by themselves.
 
 **Step in.** While a take plays, whatever you touch is yours and the rest goes on. **Return** gives it back to the take, softly. With **Overdub** on, what you touch replaces what the take did, in a copy: the original never changes. Overdub works on a single take, not in a playlist.
 
@@ -83,12 +83,14 @@ Browsers only allow the sound engine on `localhost` or over https.
 | Shift + 1 to 8 | Go to a scene |
 | B | Tap the tempo |
 | P | Autopilot |
-| R | Record |
+| R | Record; with the sound off, wait for it to begin |
 | L | Replay the last take or playlist |
 | N | Next take of the playlist |
 | C | Give back to the take what you have touched |
 | O | Overdub |
 | X | Full screen |
+
+**Silence** fades everything out and mutes the voices. **Reset** goes further: every control as it came and every level at zero, echo and reverb included. Your volume and your scenes stay, and pressing it again within twelve seconds brings everything back.
 
 ## How it is made
 

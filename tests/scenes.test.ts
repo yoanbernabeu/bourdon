@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FACTORY, atTempo, Morph, Scenes, capture } from '../src/app/scenes.ts';
+import { FACTORY, atTempo, blank, Morph, Scenes, capture } from '../src/app/scenes.ts';
 import { Store, params } from '../src/app/params.ts';
 import { Surface } from '../src/app/surface.ts';
 import { header, pack } from '../src/engine/wav.ts';
@@ -40,4 +40,16 @@ test('a scene follows the tempo of whoever is playing', () => {
   const store = new Store();
   assert.ok(!store.inTime()); store.set('b2.level', 0.7); assert.ok(store.inTime()); store.set('b2.mute', 1); assert.ok(!store.inTime());
   for (const s of FACTORY) { const x = atTempo(s.values, 174, true); assert.equal(params.get('tempo')!.plain(x.tempo!).toFixed(0), '174'); assert.ok(x['echo.time']! >= 0 && x['echo.time']! <= 1); }
+});
+
+test('reset puts every level at zero and the rest as it came, and can be undone', () => {
+  const store = new Store(), morph = new Morph(store), came = capture(new Store());
+  morph.start(FACTORY[2]!.values, 3, 0, true); morph.tick(3);
+  store.set('master', 0.3);
+  const before = capture(store);
+  morph.start(blank(), 1.5, 10, false); morph.tick(11.5);
+  for (const [id, x] of Object.entries(capture(store))) assert.equal(x, id.endsWith('.level') ? 0 : came[id], id);
+  assert.equal(store.get('master'), 0.3);
+  morph.start(before, 1.5, 20, false); morph.tick(21.5);
+  assert.deepEqual(capture(store), before);
 });

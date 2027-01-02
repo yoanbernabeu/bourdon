@@ -76,7 +76,7 @@ const strips = [0, 1, 2, 3, 4, 5, 6, 7];
           <div class="flex flex-col items-end justify-between py-2">
             <div class="plate at-power flex items-center gap-5">
               <p data-midi class="max-w-[170px] text-right text-[15px] leading-tight text-ash" aria-live="polite"></p>
-              <button type="button" id="record" class="rocker rocker-lacquer text-[15px]" aria-pressed="false" title="Records what you hear as a WAV file, and your gestures for Replay"><i style="width:69px;height:36px"></i><span id="record-text" class="tabular-nums">Record</span></button>
+              <button type="button" id="record" class="rocker rocker-lacquer text-[15px]" aria-pressed="false" title="Records what you hear as a WAV file, and your gestures for Replay. In silence, it waits for the sound to begin. Or the R key"><i style="width:69px;height:36px"></i><span id="record-text" class="tabular-nums">Record</span></button>
               <button type="button" id="replay" class="rocker rocker-sun text-[15px]" aria-pressed="false" title="Plays your last recording again on the instrument. Touch a control to take it back. Or the L key" hidden><i style="width:69px;height:36px"></i><span id="replay-text" class="tabular-nums">Replay</span></button>
               <button type="button" id="return" class="rocker rocker-sky text-[15px]" aria-pressed="false" title="Lit when something has left the take for your hand: gives everything back to it, softly. Or the C key" hidden><i style="width:69px;height:36px"></i>Return</button>
               <button type="button" id="overdub" class="rocker rocker-lacquer text-[15px]" aria-pressed="false" title="On: what you touch replaces what the take did, in a copy. Or the O key" hidden><i style="width:69px;height:36px"></i>Overdub</button>
@@ -91,7 +91,10 @@ const strips = [0, 1, 2, 3, 4, 5, 6, 7];
               <Knob id="fade" size={52} />
               <div class="mb-1 ml-2 flex flex-col items-center gap-2">
                 <Rocker id="sync" label="Sync" tint="sky" title="On: the movements of the Move page follow the tempo" />
-                <button type="button" id="panic" class="page-key px-3 text-[15px]">Silence</button>
+                <div class="flex gap-2">
+                  <button type="button" id="panic" class="page-key px-3 text-[15px]">Silence</button>
+                  <button type="button" id="reset" class="page-key px-3 text-[15px]" title="Everything as it came, and every level at zero. Your volume and your scenes stay. Press again to undo">Reset</button>
+                </div>
               </div>
             </div>
             <p data-midi class="at-midi small-only text-center text-[15px] text-ash"></p>

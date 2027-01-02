@@ -1,4 +1,4 @@
-import { LANES, type DrumLines } from '../engine/patterns.ts';
+import { LANES, STARTER, type DrumLines } from '../engine/patterns.ts';
 import type { Meters } from '../engine/settings.ts';
 import { MOVES, STABS, VOICES } from '../engine/settings.ts';
 import { Autopilot } from './autopilot.ts';
@@ -13,7 +13,7 @@ import { overdub } from './overdub.ts';
 import { BEATS, EDITION, Store, b, params, k, upgrade, v } from './params.ts';
 import { Coach, Hand, pad } from './pad.ts';
 import { porthole } from './porthole.ts';
-import { FACTORY, Morph, Scenes, atTempo, capture, type Scene } from './scenes.ts';
+import { FACTORY, Morph, Scenes, atTempo, blank, capture, type Scene } from './scenes.ts';
 import { alone, type Log, type Part, type Take } from './reel.ts';
 import { decode, encode } from './share.ts';
 import { Shelf, drawer, type Info, type List } from './shelf.ts';
@@ -181,7 +181,8 @@ function draw() {
   const back = offered ? '' : undo ? 'Undo' : scenes.slots[scenes.current] ? 'Restore' : '';
   $('scene-back').hidden = !back || asking; $('scene-back').textContent = back;
   $('scene-back').title = undo ? 'Bring back the scene as it was' : 'Bring back the original scene of this number';
-  $('record').setAttribute('aria-pressed', String(recording));
+  $('reset').textContent = wiped ? 'Undo' : 'Reset';
+  $('record').setAttribute('aria-pressed', String(recording || armed)); $('record').toggleAttribute('data-armed', armed); counter();
   $('replay').hidden = recording && !tape.playing || !shelf.infos.length; $('replay').setAttribute('aria-pressed', String(tape.playing));
   $('replay-text').textContent = tape.playing ? clock(tape.time) : 'Replay'; $('autopilot').setAttribute('aria-pressed', String(autopilot.on));
   const ahead = tape.playing && playing ? following() : null, asks = tape.state === 'wait' || tape.state === 'silent';
@@ -205,7 +206,7 @@ const coach = new Coach(touch, Math.max(live?.felt ?? 0, Number(read(FELT).felt)
 function padChanged() { const { felt } = coach; coach.see(hand.held, power && !offered); if (coach.felt !== felt) keep(FELT, { felt: coach.felt }); }
 /** What stops the sound from being heard, in words. */
 function hint() {
-  return power ? (morph.running ? '' : quiet()) : 'Pick a scene to begin';
+  return power ? (morph.running ? '' : quiet()) : armed ? 'A scene or Power starts recording' : 'Pick a scene to begin';
 }
 function quiet() {
   const rhythm = [0, 1, 2, 3, 4].some((i) => store.beatHeard(i) && store.get(b(i, 'level')) > 0.02) || STABS.some((_, i) => store.skankHeard(i) && store.get(k(i, 'level')) > 0.02);
@@ -295,7 +296,8 @@ async function setPower(on: boolean) {
   }
   void midi.open();
   try { await audio.start(store.settings()); void audio.loadPiano(); }
-  catch (error) { console.error(error); power = false; problem = isSecureContext ? 'The sound could not start. Reload the page.' : 'Sound needs an https address'; refresh(); }
+  catch (error) { console.error(error); power = armed = false; problem = isSecureContext ? 'The sound could not start. Reload the page.' : 'Sound needs an https address'; refresh(); }
+  if (power && armed) beginRecording();
 }
 $('power').addEventListener('click', () => { if (offered && !power) playOffer(); else void setPower(!power); });
 
@@ -311,13 +313,17 @@ let shared = '', sharedTimer = 0;     // what the Share button answers
 
 /** Goes to a scene over MORPH seconds, or in 3 when there is only silence to leave. */
 function launch(slot: number, scene = scenes.get(slot)) {
-  stopReplay();
-  const silent = !power || hint() !== '', steady = power && started;
+  stopReplay(); wiped = null;
+  const silent = !power || hint() !== '', steady = power && started, seconds = silent ? 3 : store.plain('morph');
   if (!power) void setPower(true);
   scenes.current = surface.scene = slot; scenes.guest = slot < 0 ? scene : null;
+  bringIn(scene.name, steady ? atTempo(scene.values, store.plain('tempo'), true) : scene.values, scene.drums, seconds, silent);
+  if (autopilot.on) autopilot.home(performance.now() / 1000, slot, scene.values);
+  refresh();
+}
+function bringIn(name: string, values: Record<string, number>, drums: DrumLines | undefined, seconds: number, silent: boolean) {
   progress = 0;
-  const { values, drums } = scene;
-  /** The grid follows at once. A sound that the scene fades out keeps its line until it is gone. */
+  /** The grid follows at once. A sound that fades out keeps its line until it is gone. */
   const bring = (done: boolean) => {
     if (!incoming) return;
     const next = incoming, now = store.drums.lines, fades = (i: number) => !done && !values[b(i, 'level')] && store.get(b(i, 'level')) > 0;
@@ -326,13 +332,35 @@ function launch(slot: number, scene = scenes.get(slot)) {
     incoming = done ? null : next;
   };
   incoming = drums ?? null;
-  tape.announce(scene.name, silent ? 3 : store.plain('morph'));
+  tape.announce(name, seconds);
   bring(silent);
-  morph.start(steady ? atTempo(values, store.plain('tempo'), true) : values, silent ? 3 : store.plain('morph'), performance.now() / 1000, silent);
-  if (autopilot.on) autopilot.home(performance.now() / 1000, slot, values);
+  morph.start(values, seconds, performance.now() / 1000, silent);
   cross(bring);
-  refresh();
 }
+
+/** What Reset has wiped, for as long as it can be brought back. */
+let wiped: { values: Record<string, number>; holds: [string, number][]; drums: DrumLines; current: number; guest: Scene | null; at: number } | null = null;
+let wipedTimer = 0;
+/** The whole instrument as it came, with every level at zero. The volume, the Morph time and the saved scenes stay. Pressed again, it brings everything back. */
+function reset() {
+  const now = performance.now(), back = wiped;
+  if (back && now - back.at < 500) return;   // a double click
+  stopReplay(); autopilot.drop(); dismiss(); problem = ''; asking = false; undo = null; clearTimeout(wipedTimer);
+  if (back) {
+    wiped = null; scenes.current = surface.scene = back.current; scenes.guest = back.guest;
+    for (const [id, x] of back.holds) store.set(id, x);
+    bringIn('Undo', back.values, back.drums, 1.5, !power);
+  } else {
+    const holds = ['echo.hold', 'dub.hold', 'space.freeze'];
+    wiped = { values: capture(store), holds: holds.map((id) => [id, store.get(id)]), drums: structuredClone(store.drums.lines), current: scenes.current, guest: scenes.guest, at: now };
+    wipedTimer = window.setTimeout(() => { wiped = null; requestDraw(); }, 12000);
+    scenes.current = surface.scene = -1; scenes.guest = null;
+    for (const id of holds) store.set(id, 0);
+    bringIn('Reset', blank(), STARTER, 1.5, !power);
+  }
+  keepScenes(); refresh();
+}
+$('reset').addEventListener('click', reset);
 function cross(bring?: (done: boolean) => void) {
   clearInterval(crossing);
   crossing = window.setInterval(() => {
@@ -447,6 +475,9 @@ $('autopilot').addEventListener('click', toggleAutopilot);
 // ---- Recording --------------------------------------------------------------------------------------------------
 
 let recording = false;
+/** Record was pressed in silence: it begins with the sound. */
+let armed = false;
+const counter = () => { const t = audio.recorded; $('record-text').textContent = armed ? 'Ready' : recording && t !== null ? clock(t) : 'Record'; };
 async function endRecording() {
   if (!recording) return;
   recording = false; requestDraw();
@@ -456,15 +487,17 @@ async function endRecording() {
   const d = new Date(), two = (n: number) => String(n).padStart(2, '0');
   give(file, `Bourdon ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}h${two(d.getMinutes())}m${two(d.getSeconds())}.wav`);
 }
-async function toggleRecording() {
-  if (recording) return endRecording();
-  if (!power) await setPower(true);
-  if (!power) return;
-  audio.record(); recording = true;
-  if (!tape.playing) { began = { name: scenes.now?.name ?? 'Take', date: Date.now() }; tape.begin(audio.rate); audio.capture(true); }   // over a replay, the sound alone
+function toggleRecording() {
+  if (recording) return void endRecording();
+  if (armed || !power) { armed = !armed; problem = ''; return requestDraw(); }
+  beginRecording();
+}
+function beginRecording() {
+  armed = false; audio.record(); recording = true;
+  if (!tape.playing) { began = { name: scenes.now?.name ?? 'Take', date: Date.now() }; tape.begin(audio.rate); audio.capture(true); if (morph.running) tape.announce(began.name, morph.left(performance.now() / 1000)); }   // over a replay, the sound alone
   requestDraw();
 }
-$('record').addEventListener('click', () => void toggleRecording());
+$('record').addEventListener('click', toggleRecording);
 audio.onTapeEnd = () => void endRecording();
 
 // ---- Replay -----------------------------------------------------------------------------------------------------
@@ -511,7 +544,7 @@ const playList = (list: List, key = '') => roll(list.id, () => shelf.parts(list)
 async function roll(id: string, fetch: () => Promise<Part[]>, list: List | null, at: number, key = '') {
   if (tape.capturing) return library.say('Stop the recording first');
   const mine = ++asked;
-  problem = ''; dismiss();
+  problem = ''; armed = false; wiped = null; dismiss();
   if (!power) await setPower(true);
   if (!power) return library.say(problem);
   const parts = await fetch().catch(() => []), first = parts.find((p) => p.key === key) ?? parts[0];
@@ -637,7 +670,7 @@ addEventListener('keydown', (e) => {
   else if (n >= 0 && e.shiftKey) pickScene(n);
   else if (n >= 0 && n < VOICES) store.toggle(buttonTarget(surface.page, n, false));
   else if (e.code === 'KeyB') tap();
-  else if (e.code === 'KeyR') void toggleRecording();
+  else if (e.code === 'KeyR') toggleRecording();
   else if (e.code === 'KeyL') void toggleReplay();
   else if (e.code === 'KeyN') next();
   else if (e.code === 'KeyO') toggleOverdub();
@@ -691,8 +724,7 @@ audio.onMeters = (m) => {
   meters = m;
   if (!climbing && power) { climbing = true; last = performance.now(); requestAnimationFrame(climb); }
   if (m.peak > 0.885) limit = performance.now();
-  const t = audio.recorded;
-  $('record-text').textContent = recording && t !== null ? clock(t) : 'Record';
+  counter();
   $('beat').toggleAttribute('data-lit', power && m.beat < 0.18);
   $('peak').toggleAttribute('data-lit', performance.now() - limit < 200);
 };
