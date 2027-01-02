@@ -76,7 +76,8 @@ const strips = [0, 1, 2, 3, 4, 5, 6, 7];
           <div class="flex flex-col items-end justify-between py-2">
             <div class="plate at-power flex items-center gap-5">
               <p data-midi class="max-w-[170px] text-right text-[15px] leading-tight text-ash" aria-live="polite"></p>
-              <button type="button" id="record" class="rocker rocker-lacquer text-[15px]" aria-pressed="false" title="Records what you hear, as a WAV file"><i style="width:69px;height:36px"></i><span id="record-text" class="tabular-nums">Record</span></button>
+              <button type="button" id="record" class="rocker rocker-lacquer text-[15px]" aria-pressed="false" title="Records what you hear as a WAV file, and your gestures for Replay"><i style="width:69px;height:36px"></i><span id="record-text" class="tabular-nums">Record</span></button>
+              <button type="button" id="replay" class="rocker rocker-sun text-[15px]" aria-pressed="false" title="Plays your last recording again on the instrument. Touch a control to take it back. Or the L key" hidden><i style="width:69px;height:36px"></i><span id="replay-text" class="tabular-nums">Replay</span></button>
               <button type="button" id="autopilot" class="rocker rocker-sky text-[15px]" aria-pressed="false" title="Lets the sound wander by itself, for hours. Morph sets its pace. Or the P key"><i style="width:69px;height:36px"></i>Autopilot</button>
               <button type="button" id="power" class="rocker rocker-lacquer text-[15px]" aria-pressed="false" title="Starts and stops the sound (space bar)"><i style="width:69px;height:36px"></i>Power</button>
             </div>

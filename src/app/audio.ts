@@ -1,7 +1,8 @@
 import pianoUrl from '../assets/piano.flac?url';
 import { cutPiano } from '../engine/keys.ts';
 import type { EngineSettings, Meters } from '../engine/settings.ts';
-import type { FromEngine, ToEngine } from '../engine/processor.ts';
+import type { FromEngine } from '../engine/processor.ts';
+import type { Answer, Change, Take, ToEngine } from './reel.ts';
 import processorUrl from '../engine/processor.ts?worker&url';
 import { FRAME, header } from '../engine/wav.ts';
 
@@ -14,6 +15,10 @@ export class Audio {
   onMeters: (m: Meters) => void = () => {};
   /** The recording reached the largest size a file can have. */
   onTapeEnd: () => void = () => {};
+  /** When a gesture was heard, for the take being recorded. */
+  onAnswer: (a: Answer) => void = () => {};
+  /** How far a replay is, in seconds; null at its end. */
+  onReplay: (run: number, time: number | null) => void = () => {};
   private context: AudioContext | null = null;
   private node: AudioWorkletNode | null = null;
   private stopping = 0;
@@ -31,7 +36,13 @@ export class Audio {
       } catch (error) { void context.close(); throw error; }
       this.context = context;
       this.node = new AudioWorkletNode(context, 'bourdon', { numberOfInputs: 0, outputChannelCount: [2] });
-      this.node.port.onmessage = ({ data }: MessageEvent<FromEngine>) => ('pcm' in data ? this.collect(data.pcm, data.last) : this.onMeters(data));
+      this.node.port.onmessage = ({ data }: MessageEvent<FromEngine>) => {
+        if ('pcm' in data) this.collect(data.pcm, data.last);
+        else if ('mark' in data || 'captured' in data) this.onAnswer(data);
+        else if ('tape' in data) this.onReplay(...data.tape);
+        else if ('ended' in data) this.onReplay(data.ended, null);
+        else this.onMeters(data);
+      };
       this.node.connect(context.destination);
     }
     await this.context!.resume();
@@ -44,8 +55,13 @@ export class Audio {
   }
   /** After a call or a locked screen, a phone leaves the sound suspended. */
   wake() { if (this.context && this.context.state !== 'running') void this.context.resume(); }
-  set(settings: EngineSettings) { this.send({ settings }); }
-  panic() { this.send({ panic: true }); }
+  set(settings: EngineSettings, mark?: number) { this.send({ settings, mark }); }
+  panic(mark?: number) { this.send({ panic: true, mark }); }
+  get rate() { return this.context!.sampleRate; }
+  capture(on: boolean) { this.send({ capture: on }); }
+  /** Plays a take again, in place of the sound. Null: gives the sound back to the page. */
+  replay(take: Take | null, run = 0, master = 0) { this.send(take ? { replay: take, run, master } : { replay: null }); }
+  hold(change: Change) { this.send({ hold: change }); }
 
   private piano = false;
   /** Brings the recorded piano of the skanks. Without a network the computed one goes on playing. */

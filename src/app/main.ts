@@ -13,6 +13,7 @@ import { Coach, Hand, pad } from './pad.ts';
 import { porthole } from './porthole.ts';
 import { FACTORY, Morph, Scenes, atTempo, capture, type Scene } from './scenes.ts';
 import { decode, encode } from './share.ts';
+import { Tape } from './tape.ts';
 import { DUB, KIT, MOVE, PATTERN, SKANK, Surface, buttonTarget, faderTarget, knobTarget, soloTarget } from './surface.ts';
 
 const SAVED = 'bourdon.settings', SCENES = 'bourdon.scenes', DRUMS = 'bourdon.drums';
@@ -39,14 +40,18 @@ const autopilot = new Autopilot(store, () => FACTORY.map((_, i) => scenes.get(i)
 const audio = live?.audio ?? new Audio();
 const hand = live?.hand ?? new Hand();
 let settings = store.settings();
-const send = () => audio.set(hand.lean(settings));
+const tape = new Tape(store, hand);
+function send() {
+  if (!tape.playing) return audio.set(hand.lean(settings), tape.note());
+  const mine = tape.touched(); if (mine) audio.hold(mine);   // the take goes on with the rest
+}
 let meters: Meters = { voices: Array(VOICES).fill(0), moves: Array(VOICES).fill(0), echo: 0, space: 0, peak: 0, beats: [0, 0, 0, 0, 0], skanks: STABS.map(() => 0), dub: 0, spring: 0, pulse: 0, beat: 0.5, position: 0, note: -1 };
 let power = false, problem = '';
 let started = false;   // a rhythm has been heard, or the player has set the tempo, since Power: from then on only the knob and Tap change it
 
 function silence() {
-  morph.cancel(); autopilot.drop();
-  audio.panic();
+  stopReplay(); morph.cancel(); autopilot.drop();
+  audio.panic(tape.note(true));
   for (let i = 0; i < VOICES; i++) store.set(v(i, 'mute'), 1);
   for (let i = 0; i < 5; i++) store.set(b(i, 'mute'), 1);
   STABS.forEach((_, i) => store.set(k(i, 'mute'), 1));
@@ -170,7 +175,9 @@ function draw() {
   const back = offered ? '' : undo ? 'Undo' : scenes.slots[scenes.current] ? 'Restore' : '';
   $('scene-back').hidden = !back || asking; $('scene-back').textContent = back;
   $('scene-back').title = undo ? 'Bring back the scene as it was' : 'Bring back the original scene of this number';
-  $('record').setAttribute('aria-pressed', String(recording)); $('autopilot').setAttribute('aria-pressed', String(autopilot.on));
+  $('record').setAttribute('aria-pressed', String(recording));
+  $('replay').hidden = recording && !tape.playing || !tape.take; $('replay').setAttribute('aria-pressed', String(tape.playing));
+  $('replay-text').textContent = tape.playing ? clock(tape.time) : 'Replay'; $('autopilot').setAttribute('aria-pressed', String(autopilot.on));
   $('console').toggleAttribute('data-editing', surface.page === PATTERN);
   if (surface.page === PATTERN) editor.draw();
   $('power').setAttribute('aria-pressed', String(power));
@@ -269,7 +276,8 @@ async function setPower(on: boolean) {
   power = on; problem = ''; started = on && store.inTime();
   refresh(); void stayAwake();
   if (!power) {
-    autopilot.drop();
+    autopilot.drop(); stopReplay();
+    if (tape.capturing) { tape.end(true); audio.capture(false); }
     if (recording) setTimeout(endRecording, 650);   // with the fade
     return audio.stop();
   }
@@ -291,6 +299,7 @@ let shared = '', sharedTimer = 0;     // what the Share button answers
 
 /** Goes to a scene over MORPH seconds, or in 3 when there is only silence to leave. */
 function launch(slot: number, scene = scenes.get(slot)) {
+  stopReplay();
   const silent = !power || hint() !== '', steady = power && started;
   if (!power) void setPower(true);
   scenes.current = surface.scene = slot; scenes.guest = slot < 0 ? scene : null;
@@ -410,6 +419,7 @@ function toggleAutopilot() {
   problem = '';
   if (autopilot.on) autopilot.stop();
   else {
+    stopReplay();
     if (offered) playOffer();
     else if (quiet()) { const calm = FACTORY.flatMap((s, i) => (s.values[b(1, 'level')] ? [] : [i])); launch(scenes.current >= 0 ? scenes.current : calm[Math.floor(calm.length * Math.random())]!); keepScenes(); }
     else if (!power) void setPower(true);
@@ -427,6 +437,7 @@ let recording = false;
 async function endRecording() {
   if (!recording) return;
   recording = false; requestDraw();
+  if (tape.capturing) { tape.end(false); audio.capture(false); }
   const file = await audio.finish();
   if (!file) return;
   const d = new Date(), two = (n: number) => String(n).padStart(2, '0'), a = document.createElement('a');
@@ -439,10 +450,45 @@ async function toggleRecording() {
   if (recording) return endRecording();
   if (!power) await setPower(true);
   if (!power) return;
-  audio.record(); recording = true; requestDraw();
+  audio.record(); recording = true;
+  if (!tape.playing) { tape.begin(audio.rate); audio.capture(true); }   // over a replay, the sound alone
+  requestDraw();
 }
 $('record').addEventListener('click', () => void toggleRecording());
 audio.onTapeEnd = () => void endRecording();
+
+// ---- Replay -----------------------------------------------------------------------------------------------------
+
+const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+audio.onAnswer = (a) => { if (tape.answer(a)) requestDraw(); };
+audio.onReplay = (run, time) => {
+  if (!tape.playing || run !== tape.run) return;
+  tape.follow(time ?? Infinity);
+  if (time === null) { const { off } = tape.take!; stopReplay(); if (off) void setPower(false); }
+  requestDraw();
+};
+/** Plays the last take again: the same gestures, at the same moments. What the player touches meanwhile is theirs. */
+async function toggleReplay() {
+  if (tape.playing) return stopReplay();
+  if (!tape.take || recording) return;
+  problem = ''; dismiss();
+  if (!power) await setPower(true);
+  const { take } = tape;
+  if (!power || !take || tape.playing) return;
+  morph.cancel(); clearInterval(crossing); incoming = null; autopilot.drop();
+  if (hand.held) porthold.free();
+  asking = false; scenes.current = surface.scene = -1; scenes.guest = { name: 'Last take', about: '', values: take.values, drums: take.drums };
+  tape.start(take); audio.replay(take, tape.run, store.get('master'));
+  refresh();
+}
+/** The sound stays where the take has brought it, and is the player's again. */
+function stopReplay() {
+  if (!tape.playing) return;
+  tape.stop(); audio.replay(null);
+  settings = store.settings(); send(); if (!hand.busy) porthold.free();
+  requestDraw();
+}
+$('replay').addEventListener('click', () => void toggleReplay());
 addEventListener('beforeunload', (e) => { if (recording) e.preventDefault(); });
 
 // ---- Full screen ------------------------------------------------------------------------------------------------
@@ -499,6 +545,7 @@ addEventListener('keydown', (e) => {
   else if (n >= 0 && n < VOICES) store.toggle(buttonTarget(surface.page, n, false));
   else if (e.code === 'KeyB') tap();
   else if (e.code === 'KeyR') void toggleRecording();
+  else if (e.code === 'KeyL') void toggleReplay();
   else if (e.code === 'KeyP') toggleAutopilot();
   else if (e.code === 'KeyX') toggleFull();
   else if (e.key === 'Escape' && asking) { asking = false; requestDraw(); }
@@ -548,7 +595,7 @@ audio.onMeters = (m) => {
   if (!climbing && power) { climbing = true; last = performance.now(); requestAnimationFrame(climb); }
   if (m.peak > 0.885) limit = performance.now();
   const t = audio.recorded;
-  $('record-text').textContent = recording && t !== null ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : 'Record';
+  $('record-text').textContent = recording && t !== null ? clock(t) : 'Record';
   $('beat').toggleAttribute('data-lit', power && m.beat < 0.18);
   $('peak').toggleAttribute('data-lit', performance.now() - limit < 200);
 };

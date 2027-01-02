@@ -9,6 +9,8 @@ export class Hand {
   /** The sound stays where it was taken, with no finger on it. */
   held = false;
   private toX = 0; private toY = 0; private down = false;
+  /** A finger, or a double tap, is on it. */
+  get busy() { return this.down || this.held; }
   /** Where the finger is, -1 to 1 from the centre. */
   hold(x: number, y: number) { this.down = true; this.toX = Math.min(1, Math.max(-1, x)); this.toY = Math.min(1, Math.max(-1, y)); }
   /** The finger is gone: the sound goes back, unless it is held. */
