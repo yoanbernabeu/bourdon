@@ -240,6 +240,62 @@ Page **SKANK** (demandée le 02/01/2027), pour mêler le dub steppa de sound sys
 - Sur les pages SKANK et DUB, les tranches 7 et 8 pilotent l'écho et le ressort **propres aux skanks** ; ailleurs, l'écho et la réverbe des drones. **DUB ECHO** : TIME calé sur le tempo (1/4 à 2 temps), REPEATS (jusqu'à l'auto-oscillation), TONE, HOLD, DOUBLE. **SPRING** : DECAY, DRIP (le claquement des spires), TONE, MUTE, CRASH (un coup sur le bac). Les répétitions de l'écho retombent un peu dans le ressort.
 - PULSE ne hache pas les skanks, CHANCE n'enlève que les coups légers, et le hublot joue sur leur TONE et leur ECHO. Ils font partie des scènes et des liens ; les liens déjà envoyés restent lisibles. Les scènes d'usine les éteignent, AUTOPILOT n'y touche pas.
 
+### 4.13 Tape : rejouer et retoucher une session (à faire)
+
+Défini le 02/01/2027, rien n'est codé. Une **prise** garde les gestes, pas le son : l'état de départ, puis tout ce qui a bougé, daté. Au replay, les potards tournent seuls et le moteur recalcule le son. On joue d'abord, on retouche ensuite : ce n'est pas un DAW.
+
+**Usages** ✅ : finir un morceau, rejouer et prolonger une session en live, partager une session que l'autre peut reprendre en main.
+
+**Enregistrer** ✅ : un seul bouton, RECORD. Il donne le WAV, comme aujourd'hui, **et** range une prise dans la bibliothèque.
+
+| Geste | Sur la bande |
+|---|---|
+| Faders et potards | Courbe, allégée à la fin de la prise |
+| MUTE, SOLO, HOLD, FREEZE, choix crantés | Paliers |
+| THROW, CRASH, frappes | Impulsions |
+| Lancement d'une scène | Un seul bloc, avec une copie de la scène et sa durée |
+| Hublot | Une piste X/Y |
+| Grille de batterie | Une copie à chaque modification |
+| AUTOPILOT | Ce qu'il a fait, jamais ses tirages au sort |
+| SILENCE, POWER | Repères ; POWER termine la prise |
+
+Chaque geste est daté en secondes et en position rythmique.
+
+- **Changer le tempo après coup** ✅ : les impulsions restent calées sur le rythme, les fondus gardent leur durée en secondes.
+- **Master** ✅ : il fait partie de la prise et compte dans l'export. En live, il reste toujours à la main du joueur.
+
+**Vue TAPE** ✅, séparée de la façade, en deux parties :
+
+- **Bibliothèque** : les prises (nom, durée, date). Renommer, dupliquer, supprimer avec UNDO, importer, exporter. Tout reste dans le navigateur.
+- **Éditeur** : une frise, avec les pistes voix 1 à 6, KIT, SKANK, ECHO / SPACE, SCÈNES et HUBLOT. Une piste se déplie en courbes ; seuls les réglages touchés apparaissent. Déplacer, effacer, couper, copier, lisser, étirer, caler les impulsions sur le tempo, annuler. Grand écran seulement ; sur téléphone, on enregistre, on relit et on gère la bibliothèque.
+
+**Playlist** ✅ : une suite ordonnée de prises. Chaque passage a son mode :
+
+- **MORPH** : la fin d'une prise se fond dans le début de la suivante, comme deux scènes ;
+- **WAIT** : le dernier son tient, et la suite part au signal du joueur. C'est le mode du live ;
+- **STOP** : fondu de sortie, puis silence.
+
+La playlist pointe vers les prises : retoucher une prise la change partout. Supprimer une prise utilisée demande confirmation.
+
+**La main gagne, ici aussi** : un réglage touché pendant le replay quitte la bande, les autres continuent. **RETURN** le rend à la bande, en douceur. En live, rien n'est écrit ; en **OVERDUB**, le geste remplace celui de la bande. Les faders de la MIDImix ne sont pas motorisés : ils doivent rattraper la valeur avant d'agir.
+
+**Importer et exporter** ✅ :
+
+- **Fichier `.bourdon`** : une prise, ou une playlist avec toutes ses prises. Il contient le format, la version des réglages et celle du moteur.
+- **WAV** : une prise ou une playlist, calculée sans la jouer. Un passage WAIT y prend une durée fixe, à choisir.
+- **À l'import**, chaque valeur est vérifiée, un fichier abîmé ou trop gros est refusé, et rien n'est jamais remplacé : un doublon devient une copie.
+- **Partager**, c'est envoyer le fichier : Bourdon n'a pas de serveur, et une longue prise ne tient sans doute pas dans un lien.
+
+**Ordre** ✅ : rejouer (W5), puis le live (W6), puis l'éditeur (W7).
+
+**Limites acceptées** :
+
+- Même performance, mais pas le même fichier au bit près : phases et dérives dépendent de ce qui a sonné avant.
+- En sautant au milieu, les réglages sont justes aussitôt ; les queues d'écho et de réverbe se reforment.
+- Si le moteur change, une ancienne prise peut sonner un peu autrement. Le WAV reste la trace exacte.
+
+**Pas prévu** : pistes audio, import de sons, plugins, piano roll, mixeur, compte en ligne.
+
 ## 5. Exigences
 
 | Exigence | Cible | État au 31/12/2026 |
@@ -258,6 +314,7 @@ Page **SKANK** (demandée le 02/01/2027), pour mêler le dub steppa de sound sys
 - `src/pages/index.astro`, `src/app/listen.ts` : la page d'accueil (`/`), en anglais comme l'instrument. Une section y présente les skanks et ouvre la scène « Steppa dub » (`src/app/steppa.ts`, le même lien que dans le README). Les huit scènes y jouent pour de vrai, avec le même moteur ; le hublot y est un pavé tactile, et la scène choisie s'envoie par lien ; rien n'y est enregistré. Chaque scène a sa photo, et l'une se fond dans l'autre comme les sons.
 - `src/app/about.ts`, `src/components/Meta.astro` : ce que Bourdon dit de lui-même aux réseaux sociaux, aux moteurs de recherche et aux moteurs IA (balises, données structurées, questions de l'accueil, `/llms.txt`, `/robots.txt`, `/sitemap.xml`). Adresse publique : `https://bourdon.yoandev.co` (`astro.config.mjs`, ou la variable `SITE`). Cartes de partage : `art/cards.mjs`.
 - `src/app/handoff.ts` : de l'accueil à l'instrument sans couper le son. La page n'est pas rechargée : son contenu est remplacé, et l'instrument reprend le moteur qui joue, le fondu en cours et la position du hublot. Le volume et le MORPH du joueur reviennent ; une scène qu'il a enregistrée au même numéro n'est pas touchée. Son coupé, les liens restent des liens ordinaires.
+- **Tape** (à faire) : les gestes rejoués sont programmés à l'avance dans le moteur audio, car les minuteries de la page (50 ms pour un MORPH) sont trop grossières pour un skank et ralentissent quand l'onglet est caché. L'écran suit le son, jamais l'inverse. Prises et playlists vont dans IndexedDB : `localStorage` est trop petit. L'export WAV fait tourner le même moteur dans un Worker.
 - `art/` : tout ce qui se voit et n'est pas du CSS. Les pièces de la façade modélisées dans Blender (`parts.py`), la peinture et le cadran (`flat.py`), l'usure et le ruban adhésif (`wear.py`), la mise en place dans `src/assets/` (`pack.py`), puis les photos de l'accueil : `front.mjs` relève la façade de l'app, `studio.py` monte la machine entière et la photographie, `photos.py` recadre. Les huit lieux : `fronts.mjs` relève la façade dans chaque scène, `lit.py` en isole ce qui brille, `places.py` bâtit les décors et photographie.
 - Usure (31/12/2026) : l'objet a vécu. Elle se voit là où passent les doigts, jamais sous une valeur à lire.
 - Façade (31/12/2026) : elle doit se lire comme un vrai objet d'époque. Pas d'effet d'écran : une valeur se lit sur une graduation éclairée, une fenêtre de verre fumé ou une aiguille.
@@ -272,6 +329,9 @@ Page **SKANK** (demandée le 02/01/2027), pour mêler le dub steppa de sound sys
 | **W2 — BEAT** (codé) | Page BEAT, tempo, tap, DRIVE | Yoan l'a joué et validé |
 | **W3 — Scènes et enregistrement** (codé) | 8 scènes, passage lent, WAV | Une improvisation enregistrée de bout en bout par Yoan |
 | **W4 — Site** | Page de présentation, doc, fonctionnement hors ligne, mise en ligne | L'adresse publique marche |
+| **W5 — Tape : rejouer** | Prises, replay, bibliothèque, fichier `.bourdon`, export WAV | Une session de 20 min, exportée puis importée dans un autre navigateur, se rejoue avec les mêmes gestes |
+| **W6 — Tape : le live** | Playlist, MORPH / WAIT / STOP, reprise en main, RETURN, OVERDUB | Yoan a joué un set entier par-dessus une playlist, avec sa MIDImix |
+| **W7 — Tape : l'éditeur** | Frise, courbes, blocs, copier-coller, calage, annuler | Yoan a fini un morceau sans rejouer la prise |
 
 ## 8. Points ouverts
 
