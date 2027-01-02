@@ -1,0 +1,2 @@
+// A drone with a steppers riddim on top: what the home page and the README open to show the skanks. Written as a link, and links stay readable.
+export const STEPPA = 'BApTdGVwcGEgZHVifVYUszZmB1BEABM1MKgAHmoUYAJmQiacmaTNDUYABlaMyzO_8ImqTMkzBToAAZWgAzMzMqjacABM2PezME1lwszGZqrOhAATMGaQAA6-Znmb_-rWuGZkzBwEAAx6MzCAAAAHMwAAYxjHFzOMyE9azMNmUzYDNbMw2ZMzZM2ZnZkr_3MwoAX_2ZvMyM0BiOzMABozEAANM2ZgAG5mTMBw6zMABIAGZgPB2Zz1gzNmYNZmZlSjyPX_xmTM2ZuZjAABIQyogBQcKC7sZoAAzN0WMyWqmZ7IzPUiMyRWqIilikFCkUBSCgFCYpBQpFAUgoBQmUikUikcApAACkEoAUgABSCUAAHJxOJxOE4nE43CcTicThOJxONwK8c';

@@ -14,6 +14,19 @@ Six voices tuned around one root, an echo, a reverb, a drum grid, and no hurry a
 - **WAV recording**, 24-bit stereo
 - **Akai MIDImix** support with its factory settings (Chrome or Edge), and mouse, touch or keyboard everywhere else
 
+## Drone meets dub
+
+The drone holds the room, the skanks strike on top of it, in the same tuning. **[Open the steppers scene](https://bourdon.yoandev.co/play/#s=BApTdGVwcGEgZHVifVYUszZmB1BEABM1MKgAHmoUYAJmQiacmaTNDUYABlaMyzO_8ImqTMkzBToAAZWgAzMzMqjacABM2PezME1lwszGZqrOhAATMGaQAA6-Znmb_-rWuGZkzBwEAAx6MzCAAAAHMwAAYxjHFzOMyE9azMNmUzYDNbMw2ZMzZM2ZnZkr_3MwoAX_2ZvMyM0BiOzMABozEAANM2ZgAG5mTMBw6zMABIAGZgPB2Zz1gzNmYNZmZlSjyPX_xmTM2ZuZjAABIQyogBQcKC7sZoAAzN0WMyWqmZ7IzPUiMyRWqIilikFCkUBSCgFCYpBQpFAUgoBQmUikUikcApAACkEoAUgABSCUAAHJxOJxOE4nE43CcTicThOJxONwK8c)** to hear it, or build your own:
+
+1. Pick a scene, for instance Ritual, and set Tempo to 140. Do this first: a factory scene turns the skanks off.
+2. On the **Skank** page, raise Piano on the Backbeat rhythm, then Organ on Bubble, which plays an octave lower. Chord and Length are in the wooden bar.
+3. Turn **Tone**: it opens the filter, gives the piano its bite and speeds up the organ's turning cabinet.
+4. On the **Dub** page, set Mod to Phaser on the piano, then adjust Rate and Depth.
+5. Press **Throw** to send one chord into the echo. Hold keeps the repeats going round.
+6. Press **Crash** to bang on the spring reverb.
+
+On these two pages, strips 7 and 8 are the echo and the spring of the skanks alone. Everywhere else, they are the echo and the reverb of the drones.
+
 ## Run it
 
 You need Node.js 24.
